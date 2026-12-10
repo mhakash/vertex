@@ -37,6 +37,7 @@ export interface GameState {
   };
   settings: {
     muted: boolean;
+    ambient: boolean;
   };
 }
 
@@ -63,6 +64,6 @@ export function createInitialState(): GameState {
       energyEarned: 0,
       insightEarned: 0,
     },
-    settings: { muted: false },
+    settings: { muted: false, ambient: true },
   };
 }

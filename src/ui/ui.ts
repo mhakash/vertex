@@ -55,7 +55,7 @@ export class UI {
 
   constructor(
     private game: Game,
-    private synth: Synth,
+    synth: Synth,
   ) {
     this.buildTop();
     this.buildInventory();
@@ -73,6 +73,15 @@ export class UI {
       syncMute();
     });
     syncMute();
+
+    const amb = $('btn-ambient');
+    const syncAmb = () => amb.classList.toggle('off', !game.state.settings.ambient);
+    amb.addEventListener('click', () => {
+      game.state.settings.ambient = !game.state.settings.ambient;
+      synth.ambientOn = game.state.settings.ambient;
+      syncAmb();
+    });
+    syncAmb();
   }
 
   // ───────────────────────── construction ─────────────────────────
@@ -334,8 +343,6 @@ export class UI {
     }
     this.tabBtns.theorems.classList.toggle('badge', affordable && this.tab !== 'theorems');
 
-    // Ambient drone grows with discovered forms
-    this.synth.setDrone(SHAPE_IDS.filter((id) => rv[id]).length);
   }
 
   toast(msg: string, kind: 'info' | 'warn' = 'info'): void {

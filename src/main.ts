@@ -1,5 +1,5 @@
 import './style.css';
-import { SHAPES } from './data/shapes';
+import { SHAPES, SHAPE_IDS } from './data/shapes';
 import { Game, TICK } from './core/game';
 import { loadState, saveState } from './core/save';
 import { Synth } from './audio/synth';
@@ -13,6 +13,7 @@ const MAX_STEPS_PER_FRAME = 2000;
 const game = new Game(loadState());
 const synth = new Synth();
 synth.muted = game.state.settings.muted;
+synth.ambientOn = game.state.settings.ambient;
 
 const stage = new Stage(document.getElementById('stage') as unknown as SVGSVGElement, game, synth);
 const ui = new UI(game, synth);
@@ -75,6 +76,7 @@ function frame(now: number) {
     ui.update();
     uiTimer = 0;
   }
+  synth.ambient(dt, SHAPE_IDS.filter((id) => game.state.revealed[id]).length);
   dev?.frame(dt);
   requestAnimationFrame(frame);
 }

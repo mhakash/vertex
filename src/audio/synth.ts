@@ -20,15 +20,14 @@ interface VoiceOpts {
   send?: number;
 }
 
-const DRONE_RATIOS = [1, 1.5, 2, 2.5, 3];
 
 export class Synth {
   private ctx: AudioContext | null = null;
   private master!: GainNode;
   private send!: GainNode;
-  private droneBus!: GainNode;
-  private droneLayers = 0;
+  private ambientTimer = 1.5;
   muted = false;
+  ambientOn = true;
   volume = 0.7;
 
   /** Must be called from a user gesture (browser autoplay policy). */
@@ -63,9 +62,6 @@ export class Synth {
       lp.connect(wet);
       wet.connect(this.master);
 
-      this.droneBus = ctx.createGain();
-      this.droneBus.gain.value = 1;
-      this.droneBus.connect(this.master);
     }
     if (this.ctx.state === 'suspended') void this.ctx.resume();
   }
@@ -155,31 +151,23 @@ export class Synth {
     this.voice(110, { type: 'square', decay: 0.08, gain: 0.025, send: 0 });
   }
 
-  /** Ambient drone: one soft layer per discovered shape. */
-  setDrone(layers: number): void {
-    const ctx = this.ctx;
-    if (!ctx) return;
-    layers = Math.min(layers, DRONE_RATIOS.length);
-    while (this.droneLayers < layers) {
-      const i = this.droneLayers++;
-      const osc = ctx.createOscillator();
-      osc.type = 'sine';
-      osc.frequency.value = 55 * DRONE_RATIOS[i];
-      osc.detune.value = (Math.random() - 0.5) * 8;
-      const g = ctx.createGain();
-      g.gain.setValueAtTime(0.0001, ctx.currentTime);
-      g.gain.linearRampToValueAtTime(0.018, ctx.currentTime + 5);
-      // slow breathing
-      const lfo = ctx.createOscillator();
-      lfo.frequency.value = 0.05 + i * 0.03;
-      const lfoGain = ctx.createGain();
-      lfoGain.gain.value = 0.009;
-      lfo.connect(lfoGain);
-      lfoGain.connect(g.gain);
-      osc.connect(g);
-      g.connect(this.droneBus);
-      osc.start();
-      lfo.start();
+  /**
+   * Generative ambience: sparse, soft pentatonic notes (no continuous tones).
+   * Call every frame; `layers` = number of discovered forms (more = richer, denser).
+   */
+  ambient(dt: number, layers: number): void {
+    if (!this.ctx || this.muted || !this.ambientOn || layers <= 0) return;
+    this.ambientTimer -= dt;
+    if (this.ambientTimer > 0) return;
+    this.ambientTimer = (2.5 + Math.random() * 4) / (1 + layers * 0.2);
+
+    // Range widens as more forms are discovered.
+    const step = 5 + rnd(3 + layers * 2);
+    const soft = { attack: 0.6, decay: 3.5, gain: 0.022, send: 0.8 };
+    this.voice(scaleFreq(step), soft);
+    // Occasionally a gentle harmony (a fifth/sixth above).
+    if (layers >= 2 && Math.random() < 0.3) {
+      this.voice(scaleFreq(step + 3), { ...soft, gain: 0.014, when: 0.35 + Math.random() * 0.4 });
     }
   }
 }
