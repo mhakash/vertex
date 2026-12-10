@@ -120,37 +120,45 @@ h3 { margin: 12px 0 6px; font-size: 11px; font-weight: 500; color: var(--muted);
 }
 .pane { display: flex; flex-direction: column; gap: 10px; }
 
-/* ── Cards ── */
-.card {
-  border: 1px solid var(--line); border-radius: var(--radius); padding: 12px;
-  background: var(--panel); display: flex; flex-direction: column; gap: 8px;
-  transition: border-color 0.3s;
+/* ── Menu rows (compact, whole row is the button) ── */
+.pane { gap: 4px; }
+.pane-head { margin: 10px 0 2px; }
+.pane-head:first-child { margin-top: 4px; }
+.row {
+  display: grid; grid-template-columns: 30px 1fr auto; align-items: center; gap: 10px;
+  width: 100%; text-align: left; padding: 7px 10px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+  transition: border-color 0.25s, background 0.25s, opacity 0.25s;
 }
-.card.ready { border-color: rgba(127, 219, 255, 0.35); }
-.card-head { display: flex; align-items: center; gap: 10px; }
-.card-title { font-size: 15px; flex: 1; }
-.card-owned { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.card-desc, .card-flavor { margin: 0; font-size: 12px; color: var(--muted); line-height: 1.4; }
-.card-flavor { font-style: italic; }
-.card-stats { font-size: 12px; color: var(--accent); }
-.card-theorem .card-stats { color: var(--insight); }
-.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.row[aria-disabled='true'] { cursor: default; }
+.row:not(.ready) .row-icon, .row:not(.ready) .row-title { opacity: 0.6; }
+.row.ready { border-color: rgba(127, 219, 255, 0.3); }
+.row.ready:hover { background: rgba(127, 219, 255, 0.09); border-color: rgba(127, 219, 255, 0.6); }
+.row.ready:active { transform: translateY(1px); }
+.row.busy { opacity: 0.55; }
+.row-icon { display: flex; justify-content: center; }
+.row-main { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.row-title { display: flex; align-items: baseline; gap: 8px; font-size: 14px; }
+.row-meta { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.row-sub {
+  display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
+  font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.row-yield { color: var(--accent); opacity: 0.8; margin-left: 2px; }
+.row-effect { color: var(--insight); opacity: 0.9; }
+.row-side { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; font-variant-numeric: tabular-nums; }
+.row-cost { font-size: 13px; }
+.row-cost-sub { font-size: 10px; color: var(--muted); letter-spacing: 0.04em; }
+.short { color: var(--warn) !important; }
 .chip {
-  display: inline-flex; align-items: center; gap: 4px; font-size: 12px;
-  padding: 2px 8px; border-radius: 20px; border: 1px solid var(--line-strong);
-  font-variant-numeric: tabular-nums;
+  display: inline-flex; align-items: center; gap: 3px; padding: 0 6px 0 4px;
+  border-radius: 10px; border: 1px solid var(--line-strong); line-height: 16px;
 }
-.chip.short { color: var(--warn); border-color: rgba(255, 138, 122, 0.4); }
-.chip-time { color: var(--muted); }
-.btn-build {
-  background: rgba(127, 219, 255, 0.08); border: 1px solid rgba(127, 219, 255, 0.35);
-  border-radius: 8px; padding: 7px; font-size: 13px; letter-spacing: 0.05em;
-  transition: background 0.2s;
-}
-.btn-build:hover:not(:disabled) { background: rgba(127, 219, 255, 0.18); }
-.btn-build:disabled { opacity: 0.35; cursor: default; }
-.card-theorem .btn-build { background: rgba(201, 167, 255, 0.08); border-color: rgba(201, 167, 255, 0.35); }
-.card-theorem .btn-build:hover:not(:disabled) { background: rgba(201, 167, 255, 0.18); }
+.chip.short { border-color: rgba(255, 138, 122, 0.4); }
+.row-glyph { color: var(--insight); font-size: 18px; }
+.row-theorem.ready { border-color: rgba(201, 167, 255, 0.3); }
+.row-theorem.ready:hover { background: rgba(201, 167, 255, 0.09); border-color: rgba(201, 167, 255, 0.6); }
+.row-theorem .row-cost { color: var(--insight); }
 .proven-item { font-size: 12px; color: var(--muted); padding: 3px 0; }
 
 /* ── Toasts ── */

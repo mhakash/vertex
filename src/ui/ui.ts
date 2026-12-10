@@ -1,4 +1,4 @@
-import { BUILDABLE, SHAPES, SHAPE_IDS, type ShapeId } from '../data/shapes';
+import { BUILDABLE, PULSE, SHAPES, SHAPE_IDS, type ShapeId } from '../data/shapes';
 import { THEOREMS, type TheoremId } from '../data/theorems';
 import * as eco from '../core/economy';
 import { fmt, fmtInt, fmtTime } from '../core/format';
@@ -16,13 +16,39 @@ interface InvRow {
   sell: HTMLButtonElement;
 }
 
-interface BuildCard {
-  card: HTMLElement;
-  owned: HTMLElement;
+/** A compact, fully clickable menu row. */
+interface Row {
+  row: HTMLButtonElement;
+  meta: HTMLElement;
+  sub: HTMLElement;
+  cost: HTMLElement;
+  costSub: HTMLElement;
+}
+
+interface ShapeRow extends Row {
   chips: { id: ShapeId; n: number; el: HTMLElement }[];
-  energy: HTMLElement;
-  time: HTMLElement;
-  btn: HTMLButtonElement;
+}
+
+function makeRow(o: { cls: string; icon: Node; title: string; tooltip: string; onClick: () => void }): Row {
+  const meta = h('span', { class: 'row-meta' });
+  const sub = h('span', { class: 'row-sub' });
+  const cost = h('span', { class: 'row-cost' });
+  const costSub = h('span', { class: 'row-cost-sub' });
+  const row = h('button', { class: `row ${o.cls}`, title: o.tooltip }, [
+    h('span', { class: 'row-icon' }, [o.icon]),
+    h('span', { class: 'row-main' }, [h('span', { class: 'row-title' }, [h('span', { text: o.title }), meta]), sub]),
+    h('span', { class: 'row-side' }, [cost, costSub]),
+  ]);
+  row.hidden = true;
+  row.addEventListener('click', o.onClick);
+  return { row, meta, sub, cost, costSub };
+}
+
+/** ready = can do it now; busy = blocked only by a full constructor. */
+function setRowState(row: HTMLElement, ready: boolean, busy: boolean): void {
+  row.classList.toggle('ready', ready);
+  row.classList.toggle('busy', busy);
+  row.setAttribute('aria-disabled', String(!ready));
 }
 
 interface SlotRow {
@@ -43,9 +69,11 @@ export class UI {
   private insightVal!: HTMLElement;
   private inv = new Map<ShapeId, InvRow>();
   private invTitle!: HTMLElement;
-  private cards = new Map<ShapeId, BuildCard>();
-  private pulse!: { card: HTMLElement; level: HTMLElement; rate: HTMLElement; btn: HTMLButtonElement };
-  private theorems = new Map<TheoremId, { card: HTMLElement; btn: HTMLButtonElement }>();
+  private cards = new Map<ShapeId, ShapeRow>();
+  private pulse!: Row;
+  private theorems = new Map<TheoremId, Row>();
+  private formsHead!: HTMLElement;
+  private genHead!: HTMLElement;
   private provenList!: HTMLElement;
   private slotWrap!: HTMLElement;
   private slots: SlotRow[] = [];
@@ -174,59 +202,53 @@ export class UI {
     nav.hidden = true;
     this.tabBtns.theorems.hidden = true;
 
-    // Build cards
+    // Shape rows
+    this.formsHead = h('h3', { class: 'pane-head', text: 'Forms' });
+    buildPane.append(this.formsHead);
     for (const id of BUILDABLE) {
       const def = SHAPES[id];
-      const owned = h('span', { class: 'card-owned' });
+      const r = makeRow({
+        cls: `row-shape row-${id}`,
+        icon: iconSvg(id, 26),
+        title: def.name,
+        tooltip: `${def.description}\n+${fmt(def.production)} Energy/s each`,
+        onClick: () => this.game.startBuild(id),
+      });
       const chips = (Object.entries(def.recipe) as [ShapeId, number][]).map(([k, n]) => ({
         id: k,
         n,
-        el: h('span', { class: 'chip' }, [iconSvg(k, 14), h('span', { text: `${n}` })]),
+        el: h('span', { class: 'chip', title: `${n} ${SHAPES[k].plural}` }, [iconSvg(k, 12), h('span', { text: `${n}` })]),
       }));
-      const energy = h('span', { class: 'chip chip-energy' });
-      const time = h('span', { class: 'chip chip-time' });
-      const btn = h('button', { class: 'btn-build', text: 'Build' });
-      btn.addEventListener('click', () => this.game.startBuild(id));
-      const card = h('div', { class: `card card-${id}` }, [
-        h('div', { class: 'card-head' }, [iconSvg(id, 28), h('span', { class: 'card-title', text: def.name }), owned]),
-        h('p', { class: 'card-desc', text: def.description }),
-        h('div', { class: 'card-stats', text: `+${fmt(def.production)} E/s each` }),
-        h('div', { class: 'chips' }, [...chips.map((c) => c.el), energy, time]),
-        btn,
-      ]);
-      card.hidden = true;
-      buildPane.append(card);
-      this.cards.set(id, { card, owned, chips, energy, time, btn });
+      r.sub.append(...chips.map((c) => c.el), h('span', { class: 'row-yield', text: `+${fmt(def.production)}/s` }));
+      buildPane.append(r.row);
+      this.cards.set(id, { ...r, chips });
     }
 
-    // Pulse generator
-    const level = h('span', { class: 'card-owned' });
-    const rate = h('div', { class: 'card-stats' });
-    const btn = h('button', { class: 'btn-build' });
-    btn.addEventListener('click', () => this.game.buyPulse());
-    const card = h('div', { class: 'card card-pulse' }, [
-      h('div', { class: 'card-head' }, [iconSvg('dot', 28), h('span', { class: 'card-title', text: 'Pulse' }), level]),
-      h('p', { class: 'card-desc', text: 'A steady rhythm that creates Dots on its own.' }),
-      rate,
-      btn,
-    ]);
-    card.hidden = true;
-    buildPane.append(card);
-    this.pulse = { card, level, rate, btn };
+    // Generators
+    this.genHead = h('h3', { class: 'pane-head', text: 'Generators' });
+    buildPane.append(this.genHead);
+    this.pulse = makeRow({
+      cls: 'row-pulse',
+      icon: iconSvg('dot', 26),
+      title: 'Pulse',
+      tooltip: 'A steady rhythm that creates Dots on its own.',
+      onClick: () => this.game.buyPulse(),
+    });
+    buildPane.append(this.pulse.row);
 
     // Theorems
     for (const t of THEOREMS) {
-      const btn = h('button', { class: 'btn-build', text: `Prove · ◇${t.cost}` });
-      btn.addEventListener('click', () => this.game.buyTheorem(t.id));
-      const card = h('div', { class: 'card card-theorem' }, [
-        h('div', { class: 'card-head' }, [h('span', { class: 'card-title', text: t.name })]),
-        h('p', { class: 'card-flavor', text: t.flavor }),
-        h('div', { class: 'card-stats', text: t.effect }),
-        btn,
-      ]);
-      card.hidden = true;
-      thPane.append(card);
-      this.theorems.set(t.id, { card, btn });
+      const r = makeRow({
+        cls: 'row-theorem',
+        icon: h('span', { class: 'row-glyph', text: '◇' }),
+        title: t.name,
+        tooltip: `“${t.flavor}”\n${t.effect}`,
+        onClick: () => this.game.buyTheorem(t.id),
+      });
+      r.sub.append(h('span', { class: 'row-effect', text: t.effect }));
+      setText(r.cost, `◇${t.cost}`);
+      thPane.append(r.row);
+      this.theorems.set(t.id, r);
     }
     this.provenList = h('div', { class: 'proven' });
     thPane.append(this.provenList);
@@ -291,32 +313,35 @@ export class UI {
     reveal($('tabs'), !!rv.theorems);
     reveal(this.tabBtns.theorems, !!rv.theorems);
 
-    // Build cards
+    // Shape rows
     const hasFree = this.game.freeSlot() >= 0;
+    reveal(this.formsHead, !!rv.line);
     for (const id of BUILDABLE) {
       const c = this.cards.get(id)!;
-      reveal(c.card, !!rv[id]);
-      if (c.card.hidden) continue;
-      setText(c.owned, `×${fmtInt(s.shapes[id])}`);
+      reveal(c.row, !!rv[id]);
+      if (c.row.hidden) continue;
+      setText(c.meta, `×${fmtInt(s.shapes[id])}`);
       for (const ch of c.chips) ch.el.classList.toggle('short', s.shapes[ch.id] < ch.n);
       const cost = eco.energyCost(s, id);
-      setText(c.energy, `${fmt(cost)} E`);
-      c.energy.classList.toggle('short', s.energy < cost);
-      setText(c.time, fmtTime(this.game.dev.instantBuild ? 0 : eco.buildTime(s, id)));
+      setText(c.cost, `${fmt(cost)} E`);
+      c.cost.classList.toggle('short', s.energy < cost);
+      setText(c.costSub, fmtTime(this.game.dev.instantBuild ? 0 : eco.buildTime(s, id)));
       const afford = eco.canAfford(s, id);
-      c.btn.disabled = !afford || !hasFree;
-      setText(c.btn, !hasFree ? 'Constructor busy' : 'Build');
-      c.card.classList.toggle('ready', afford && hasFree);
+      setRowState(c.row, afford && hasFree, !hasFree);
     }
 
     // Pulse
-    reveal(this.pulse.card, !!rv.pulse);
-    if (!this.pulse.card.hidden) {
+    reveal(this.genHead, !!rv.pulse);
+    reveal(this.pulse.row, !!rv.pulse);
+    if (!this.pulse.row.hidden) {
       const cost = eco.pulseCost(s);
-      setText(this.pulse.level, `Lv ${s.pulseLevel}`);
-      setText(this.pulse.rate, `${fmt(eco.pulseRate(s))} Dots/s → ${fmt(eco.pulseRate(s) + 0.5)} Dots/s`);
-      setText(this.pulse.btn, `${s.pulseLevel ? 'Amplify' : 'Start'} · ${fmt(cost)} E`);
-      this.pulse.btn.disabled = s.energy < cost;
+      const rate = eco.pulseRate(s);
+      setText(this.pulse.meta, `Lv ${s.pulseLevel}`);
+      setText(this.pulse.sub, `${fmt(rate)} → ${fmt(rate + PULSE.dotsPerLevel)} Dots/s`);
+      setText(this.pulse.cost, `${fmt(cost)} E`);
+      this.pulse.cost.classList.toggle('short', s.energy < cost);
+      setText(this.pulse.costSub, s.pulseLevel ? 'amplify' : 'start');
+      setRowState(this.pulse.row, s.energy >= cost, false);
     }
 
     // Theorems
@@ -325,15 +350,17 @@ export class UI {
     for (const t of THEOREMS) {
       const c = this.theorems.get(t.id)!;
       const isProven = eco.has(s, t.id);
-      reveal(c.card, !!rv.theorems && !isProven && t.reveal(s));
-      c.btn.disabled = s.insight < t.cost;
-      if (!c.card.hidden && s.insight >= t.cost) affordable = true;
+      reveal(c.row, !!rv.theorems && !isProven && t.reveal(s));
+      const ok = s.insight >= t.cost;
+      c.cost.classList.toggle('short', !ok);
+      setRowState(c.row, ok, false);
+      if (!c.row.hidden && ok) affordable = true;
       if (isProven) proven++;
     }
     if (this.provenList.dataset.count !== String(proven)) {
       this.provenList.dataset.count = String(proven);
       this.provenList.replaceChildren(
-        h('h3', { text: 'Proven' }),
+        proven ? h('h3', { class: 'pane-head', text: 'Proven' }) : '',
         ...THEOREMS.filter((t) => eco.has(s, t.id)).map((t) =>
           h('div', { class: 'proven-item', title: t.effect, text: `✓ ${t.name}` }),
         ),
