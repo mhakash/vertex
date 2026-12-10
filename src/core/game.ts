@@ -1,0 +1,215 @@
+import { SHAPES, type ShapeId } from '../data/shapes';
+import { THEOREM_MAP, type TheoremId } from '../data/theorems';
+import { REVEALS } from '../data/reveals';
+import * as eco from './economy';
+import { Emitter, type GameEvents } from './events';
+import type { GameState, ShapeCounts } from './state';
+
+export interface DevFlags {
+  speed: number;
+  paused: boolean;
+  instantBuild: boolean;
+}
+
+/** Fixed logic step in seconds. */
+export const TICK = 0.05;
+
+export class Game {
+  readonly events = new Emitter<GameEvents>();
+  readonly dev: DevFlags = { speed: 1, paused: false, instantBuild: false };
+
+  constructor(public state: GameState) {
+    this.normalizeSlots();
+  }
+
+  // ───────────────────────── actions ─────────────────────────
+
+  spark(): void {
+    const s = this.state;
+    const n = eco.sparkAmount(s);
+    s.shapes.dot += n;
+    s.stats.built.dot += n;
+    s.stats.clicks++;
+    this.events.emit('spark', { amount: n });
+    this.checkReveals();
+  }
+
+  /** Tapping a shape on the stage gives a small burst of energy. */
+  tap(id: ShapeId): number {
+    const s = this.state;
+    const gain = eco.tapGain(s, id);
+    s.energy += gain;
+    s.stats.energyEarned += gain;
+    s.stats.taps++;
+    this.events.emit('tap', { shape: id, gain });
+    return gain;
+  }
+
+  freeSlot(): number {
+    return this.state.slots.findIndex((sl) => !sl.job);
+  }
+
+  startBuild(id: ShapeId, slotIndex?: number, auto = false): boolean {
+    const s = this.state;
+    const i = slotIndex ?? this.freeSlot();
+    if (i < 0 || !s.slots[i] || s.slots[i].job) {
+      if (!auto) this.events.emit('fail', { reason: 'All build slots are busy' });
+      return false;
+    }
+    if (!eco.canAfford(s, id)) {
+      if (!auto) this.events.emit('fail', { reason: 'Not enough resources' });
+      return false;
+    }
+    const cost = eco.energyCost(s, id);
+    s.energy -= cost;
+    const consumed: Partial<ShapeCounts> = {};
+    for (const [k, n] of eco.recipeEntries(id)) {
+      s.shapes[k] -= n;
+      consumed[k] = n;
+    }
+    const slot = s.slots[i];
+    slot.job = {
+      shape: id,
+      elapsed: 0,
+      duration: this.dev.instantBuild ? TICK : eco.buildTime(s, id),
+      paidEnergy: cost,
+      paidShapes: consumed,
+    };
+    slot.last = id;
+    this.events.emit('buildStart', { shape: id, slot: i, consumed });
+    return true;
+  }
+
+  cancelBuild(i: number): void {
+    const slot = this.state.slots[i];
+    const job = slot?.job;
+    if (!job) return;
+    this.state.energy += job.paidEnergy;
+    for (const [k, n] of Object.entries(job.paidShapes) as [ShapeId, number][]) {
+      this.state.shapes[k] += n;
+    }
+    slot.job = null;
+    slot.repeat = false;
+    this.events.emit('buildCancel', { slot: i });
+  }
+
+  toggleRepeat(i: number): void {
+    const slot = this.state.slots[i];
+    if (slot && eco.has(this.state, 'automaton')) slot.repeat = !slot.repeat;
+  }
+
+  sell(id: ShapeId, amount: number): void {
+    const s = this.state;
+    const value = SHAPES[id].sellValue;
+    const n = Math.min(Math.floor(amount), Math.floor(s.shapes[id]));
+    if (n <= 0 || value <= 0) return;
+    const gain = n * value;
+    s.shapes[id] -= n;
+    s.insight += gain;
+    s.stats.sold[id] += n;
+    s.stats.insightEarned += gain;
+    this.events.emit('sell', { shape: id, amount: n, gain });
+    this.checkReveals();
+  }
+
+  buyTheorem(id: TheoremId): boolean {
+    const s = this.state;
+    const def = THEOREM_MAP[id];
+    if (eco.has(s, id) || s.insight < def.cost) {
+      this.events.emit('fail', { reason: 'Not enough Insight' });
+      return false;
+    }
+    s.insight -= def.cost;
+    s.theorems.push(id);
+    this.normalizeSlots();
+    this.events.emit('theorem', { id });
+    return true;
+  }
+
+  buyPulse(): boolean {
+    const s = this.state;
+    const cost = eco.pulseCost(s);
+    if (s.energy < cost) {
+      this.events.emit('fail', { reason: 'Not enough Energy' });
+      return false;
+    }
+    s.energy -= cost;
+    s.pulseLevel++;
+    this.events.emit('pulse', { level: s.pulseLevel });
+    return true;
+  }
+
+  // ───────────────────────── simulation ─────────────────────────
+
+  update(dt: number): void {
+    const s = this.state;
+    s.stats.playTime += dt;
+
+    const eps = eco.energyPerSecond(s);
+    s.energy += eps * dt;
+    s.stats.energyEarned += eps * dt;
+
+    const pulse = eco.pulseRate(s);
+    if (pulse > 0) {
+      s.shapes.dot += pulse * dt;
+      s.stats.built.dot += pulse * dt;
+    }
+
+    s.slots.forEach((slot, i) => {
+      const job = slot.job;
+      if (job) {
+        job.elapsed += dt;
+        if (job.elapsed >= job.duration) {
+          slot.job = null;
+          s.shapes[job.shape] += 1;
+          s.stats.built[job.shape] += 1;
+          this.events.emit('buildComplete', { shape: job.shape, slot: i });
+        }
+      }
+      if (!slot.job && slot.repeat && slot.last && eco.has(s, 'automaton')) {
+        if (eco.canAfford(s, slot.last)) this.startBuild(slot.last, i, true);
+      }
+    });
+
+    this.checkReveals();
+  }
+
+  /** Dev: fast-forward time without animations/sounds. */
+  simulate(seconds: number): void {
+    this.events.muted = true;
+    const step = 0.1;
+    let left = seconds;
+    while (left > 0) {
+      const d = Math.min(step, left);
+      this.update(d);
+      left -= d;
+    }
+    this.events.muted = false;
+  }
+
+  /** Dev: finish all running builds on the next tick. */
+  completeBuilds(): void {
+    for (const slot of this.state.slots) if (slot.job) slot.job.elapsed = slot.job.duration;
+  }
+
+  revealAll(): void {
+    for (const r of REVEALS) this.state.revealed[r.key] = true;
+  }
+
+  checkReveals(): void {
+    const s = this.state;
+    for (const r of REVEALS) {
+      if (!s.revealed[r.key] && r.when(s)) {
+        s.revealed[r.key] = true;
+        this.events.emit('reveal', { key: r.key, message: r.message });
+      }
+    }
+  }
+
+  private normalizeSlots(): void {
+    const n = eco.slotCount(this.state);
+    while (this.state.slots.length < n) {
+      this.state.slots.push({ job: null, repeat: false, last: null });
+    }
+  }
+}

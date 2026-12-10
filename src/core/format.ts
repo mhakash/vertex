@@ -1,0 +1,33 @@
+const SUFFIXES = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'];
+
+/** Human friendly number: 3.4, 42, 1.25K, 3.10M ... */
+export function fmt(n: number): string {
+  if (!Number.isFinite(n)) return '∞';
+  const a = Math.abs(n);
+  if (a < 10) return strip(n.toFixed(1));
+  if (a < 1000) return Math.floor(n).toString();
+  const tier = Math.floor(Math.log10(a) / 3);
+  if (tier >= SUFFIXES.length) return n.toExponential(2);
+  const v = n / Math.pow(1000, tier);
+  return v.toFixed(v < 100 ? 2 : 1) + SUFFIXES[tier];
+}
+
+/** Whole numbers (shape counts). */
+export function fmtInt(n: number): string {
+  const f = Math.floor(n);
+  return f < 1000 ? f.toString() : fmt(f);
+}
+
+export function fmtTime(sec: number): string {
+  if (sec < 10) return strip(sec.toFixed(1)) + 's';
+  if (sec < 60) return Math.round(sec) + 's';
+  const m = Math.floor(sec / 60);
+  const s = Math.floor(sec % 60);
+  if (m < 60) return `${m}m ${s}s`;
+  const h = Math.floor(m / 60);
+  return `${h}h ${m % 60}m`;
+}
+
+function strip(s: string): string {
+  return s.endsWith('.0') ? s.slice(0, -2) : s;
+}

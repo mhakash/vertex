@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Vertex</title>
+  </head>
+  <body>
+    <div id="app">
+      <header id="topbar">
+        <div class="brand">VERTEX</div>
+        <div id="resources"></div>
+        <div class="top-actions">
+          <button id="btn-mute" class="icon-btn" title="Toggle sound">♪</button>
+          <button id="btn-dev" class="icon-btn dev-btn" title="Dev mode (`)" hidden>DEV</button>
+        </div>
+      </header>
+      <main id="layout">
+        <aside id="inventory" class="panel"></aside>
+        <section id="stage-wrap">
+          <svg id="stage" xmlns="http://www.w3.org/2000/svg"></svg>
+        </section>
+        <aside id="menu" class="panel">
+          <div id="constructor"></div>
+          <nav id="tabs"></nav>
+          <div id="tab-content"></div>
+        </aside>
+      </main>
+      <div id="toasts"></div>
+      <div id="dev-panel" hidden></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
