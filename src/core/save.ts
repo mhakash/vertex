@@ -1,6 +1,11 @@
 import { createInitialState, type GameState } from './state';
 
-const KEY = 'vertex.save.v1';
+/**
+ * Bump the key when the save format changes incompatibly (we're pre-release:
+ * old saves are simply discarded, no migrations).
+ */
+const KEY = 'vertex.save.v3';
+const OLD_KEYS = ['vertex.save.v1'];
 
 export function saveState(s: GameState): void {
   try {
@@ -11,6 +16,7 @@ export function saveState(s: GameState): void {
 }
 
 export function loadState(): GameState {
+  for (const k of OLD_KEYS) localStorage.removeItem(k);
   try {
     const raw = localStorage.getItem(KEY);
     if (!raw) return createInitialState();
@@ -34,15 +40,9 @@ export function importSave(code: string): GameState {
   return merge(JSON.parse(json));
 }
 
-/** Merge a (possibly older) saved object onto fresh defaults. */
-function merge(data: Partial<GameState> & { theorems?: unknown[] }): GameState {
+/** Merge a saved object onto fresh defaults (fills in fields added since the save). */
+function merge(data: Partial<GameState>): GameState {
   const base = createInitialState();
-  // v0.2 → v0.3: the old Theorems were replaced by the Lattice skill tree.
-  // Refund a flat amount of Insight per old theorem so nothing feels lost.
-  if (Array.isArray(data.theorems) && data.theorems.length) {
-    data.insight = (data.insight ?? 0) + data.theorems.length * 10;
-    delete data.theorems;
-  }
   return {
     ...base,
     ...data,

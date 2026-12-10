@@ -1,0 +1,35 @@
+# CHANGELOG — Vertex
+
+Newest first. Each entry records **what** changed and **why** (the owner's feedback),
+so future work doesn't undo deliberate decisions.
+
+## v0.3 — The Lattice
+- **Replaced the 17 one-off Theorems with the Lattice**, a 42-node radial skill tree in its own full-screen view (pan/zoom, detail panel, fog of war). *Why: the owner said the upgrades were "massive" and wanted gradual upgrades in a big tree whose costs include shapes, Energy and Insight.*
+- Most nodes have 5 ranks of small effects; 6 endless nodes act as long-term sinks; costs mix Energy + Insight + Shapes.
+- New effect kinds: synergies (per shape type owned), passive Insight/s, build-cost and Lattice-cost reductions.
+- The sell value now scales with Lattice bonuses (the inventory button shows the live value).
+- The sim bot now plays the Lattice (it builds shapes for nodes and sells surplus for Insight).
+- Toasts are capped at 4; only a node's first rank shows a toast.
+- New save key `vertex.save.v3`; old saves are discarded (pre-release, no migrations).
+- Added `npm run smoke` (browser smoke test) and the agent docs (`AGENTS.md`, `ROADMAP.md`, this file).
+
+## v0.2.2 — Soothing audio
+- All sounds are sine waves in a warm register, with soft attacks, a master lowpass and a longer, darker echo; automated build starts are silent; sounds are throttled; the ambience's range and density are capped. *Why: the owner said the music had become harsh after the 13-shape update. The pitch remapping had pushed common sounds to 1–2.6 kHz, and the ambience range grew to ~20 kHz.*
+
+## v0.2.1 — 13 shapes & scarcity rebalance
+- Added Pentagon, Hexagon, the 5 Platonic solids (3D wireframes), Circle and **Sphere** (the end goal). *Why: the owner asked for 8–10 more shapes and for the player to feel scarcity.*
+- **Dots no longer produce Energy**; sparks give Energy instead. *Why: piles of Dots created unlimited Energy.*
+- Added the Tempo generator (an Energy sink), slot-adding upgrades and longer build times; Golden Ratio ×3 → ×1.618 (Dodecahedra were overpowered).
+- Added the balance simulator (`npm run sim`).
+- Build menu grouped into Generators / Plane / Solids / Limits.
+
+## v0.1.x — Prototype polish
+- **Compact menu rows** replaced large cards; the whole row is the button. *Why: cards took too much space for many shapes.*
+- **Organic orbits:** loose bands with per-instance radius, speed and wobble, gap-aware placement. *Why: identical shapes formed a perfect ring that looked "weird".*
+- **Recycling above the display cap:** new shapes still emerge from the center while old ones fade; a shimmer swaps instances. *Why: with many shapes the arrival animation used to stop; the owner wanted the "illusion of all being there".*
+- **Smooth progress:** per-frame bars + interpolation between ticks. *Why: progress bars were stuttery.*
+- **Ambient drone → generative notes.** *Why: the low hum sounded like PC fan noise.*
+- Fixed "1000.0B" number formatting.
+
+## v0.1 — Prototype
+- Spark → Dots; Line/Triangle/Square; Energy; one build slot with build time; selling → Insight; 8 Theorems; Pulse; gradual reveal; animated SVG stage; Web Audio; pause when hidden; autosave; dev mode.

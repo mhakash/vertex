@@ -170,7 +170,7 @@ export class Synth {
     );
   }
 
-  theorem(): void {
+  skill(): void {
     [0, 2, 4, 5, 7].forEach((step, i) =>
       this.voice(scaleFreq(step), { attack: 0.04, decay: 2, gain: 0.035, when: i * 0.1, send: 0.65 }),
     );

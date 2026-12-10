@@ -58,7 +58,7 @@ type Def = Omit<ShapeDef, 'id' | 'tier'>;
  * - Each shape produces ~2–5× the Energy of its ingredients, so building up is
  *   worth it — but costs Energy (scaling with owned) and Constructor time.
  * - Build count is the real bottleneck: a Dodecahedron needs ~169 builds in
- *   total. Slots, repeat (Automaton) and speed (Tempo, Theorems) are the answer.
+ *   total. Slots, repeat (Automaton) and speed (Tempo, Lattice) are the answer.
  * - Triangles are demanded by almost everything → a constant management choice.
  * Run `npm run sim` to see a bot's progression timeline after changing numbers.
  */

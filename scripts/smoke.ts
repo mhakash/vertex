@@ -1,0 +1,114 @@
+/**
+ * Browser smoke test — starts a Vite dev server, drives the game in headless
+ * Chrome, asserts the core flows work and there are no page errors, and saves
+ * screenshots to .smoke/ for visual review.
+ *
+ *   npm run smoke
+ *
+ * Requires Google Chrome installed (uses playwright-core with channel 'chrome').
+ * Each run uses a fresh browser profile, so it never touches your own save.
+ */
+import { mkdirSync } from 'node:fs';
+import { createServer } from 'vite';
+import { chromium, type Page } from 'playwright-core';
+
+const OUT = '.smoke';
+mkdirSync(OUT, { recursive: true });
+
+const server = await createServer({ server: { port: 0, strictPort: false }, logLevel: 'error' });
+await server.listen();
+const url = server.resolvedUrls!.local[0];
+
+const browser = await chromium.launch({ channel: 'chrome', headless: true });
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+const errors: string[] = [];
+page.on('pageerror', (e) => errors.push(e.message));
+page.on('console', (m) => m.type() === 'error' && !m.text().includes('404') && errors.push(m.text()));
+
+let failed = 0;
+function check(name: string, ok: boolean, detail = '') {
+  console.log(`${ok ? '✓' : '✗'} ${name}${detail ? '  ' + detail : ''}`);
+  if (!ok) failed++;
+}
+const state = (p: Page) => p.evaluate(() => (window as any).vertex.state);
+const shot = (name: string) => page.screenshot({ path: `${OUT}/${name}.png` });
+
+try {
+  await page.goto(url);
+  await page.waitForTimeout(400);
+  await shot('01-start');
+
+  // 1. Spark → dots
+  const stage = (await page.locator('#stage').boundingBox())!;
+  for (let i = 0; i < 12; i++) {
+    await page.mouse.click(stage.x + stage.width / 2, stage.y + stage.height / 2);
+    await page.waitForTimeout(40);
+  }
+  let s = await state(page);
+  check('spark creates dots', s.shapes.dot >= 12, `dots=${s.shapes.dot}`);
+
+  // 2. Build a line through the menu row
+  await page.locator('.row-line').click();
+  s = await state(page);
+  check('build starts from menu row', s.slots[0].job?.shape === 'line');
+  await page.evaluate(() => (window as any).vertex.game.completeBuilds());
+  await page.waitForTimeout(300);
+  s = await state(page);
+  check('build completes', s.shapes.line >= 1);
+  await shot('02-first-line');
+
+  // 3. Lattice: open, select a node, buy a rank
+  check('lattice button revealed', await page.locator('.lattice-btn').isVisible());
+  await page.locator('.lattice-btn').click();
+  await page.waitForTimeout(300);
+  const node = (await page.locator('.lat-node[data-node="point_density"]').boundingBox())!;
+  await page.mouse.click(node.x + node.width / 2, node.y + node.height / 2);
+  await page.evaluate(() => ((window as any).vertex.state.energy += 50));
+  await page.waitForTimeout(200);
+  await page.locator('.ld-btn').click();
+  s = await state(page);
+  check('lattice node purchase', (s.skills.point_density ?? 0) === 1);
+  await shot('03-lattice-early');
+  await page.keyboard.press('Escape');
+  check('lattice closes with Esc', await page.locator('#lattice').isHidden());
+
+  // 4. Late game: every shape on stage, full lattice
+  await page.evaluate(() => {
+    const v = (window as any).vertex;
+    v.game.revealAll();
+    Object.assign(v.state.shapes, {
+      dot: 300, line: 60, triangle: 40, square: 20, pentagon: 12, hexagon: 10, tetrahedron: 8,
+      cube: 6, octahedron: 5, icosahedron: 4, dodecahedron: 3, circle: 3, sphere: 1,
+    });
+    v.state.energy = 1e7;
+  });
+  await page.waitForTimeout(1500);
+  const layers = await page.evaluate(() =>
+    [...document.querySelectorAll('.layer')].map((l) => `${l.getAttribute('class')!.split('-')[1]}:${l.children.length}`),
+  );
+  check('all shape layers render', layers.every((l) => !l.endsWith(':0')), layers.join(' '));
+  await shot('04-late-stage');
+
+  // 5. Sell
+  const before = (await state(page)).insight;
+  await page.locator('.inv-line .btn-sell').click();
+  s = await state(page);
+  check('selling grants insight', s.insight > before);
+
+  // 6. Dev: max lattice, view it
+  await page.keyboard.press('`');
+  await page.locator('#dev-panel button', { hasText: 'Max Lattice' }).click();
+  await page.locator('.lattice-btn').click();
+  await page.waitForTimeout(400);
+  await shot('05-lattice-full');
+
+  check('no page errors', errors.length === 0, errors.join(' | '));
+} catch (e) {
+  check('smoke run', false, String(e));
+} finally {
+  await browser.close();
+  await server.close();
+}
+
+console.log(`\nScreenshots in ${OUT}/`);
+process.exit(failed ? 1 : 0);

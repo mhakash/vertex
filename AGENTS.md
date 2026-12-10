@@ -1,0 +1,172 @@
+# AGENTS.md — Guide for coding agents working on Vertex
+
+Read this first. It describes how the project is built, how to verify changes,
+and the conventions and pitfalls learned so far. Keep it up to date when you
+change architecture or conventions.
+
+Related docs:
+- `GAME_DESIGN.md`: what the game is (design, systems, numbers)
+- `ROADMAP.md`: what to build next, open questions, ideas
+- `CHANGELOG.md`: what has been built, and why
+- `README.md`: quickstart for humans
+
+---
+
+## 1. Project in one paragraph
+
+**Vertex** is a browser-based, menu-driven incremental management game about
+abstract geometry. The player clicks a point to make **Dots** and builds ever more
+complex shapes (Line → Triangle → … → Platonic solids → Circle → **Sphere**, the
+end goal) in a limited number of **build slots**. Shapes produce **Energy**; selling
+shapes yields **Insight ◇**. A radial skill tree, **the Lattice**, provides gradual
+upgrades paid in Energy + Insight + Shapes. Everything is SVG vector art with
+procedural Web Audio sound. Progress happens **only while the tab is visible**
+(no offline gains). **No prestige.**
+
+## 2. Working agreements with the product owner
+
+These are decisions the owner has made. Don't reverse them without asking.
+- Tech: **TypeScript + Vite, vanilla DOM + SVG**, no UI framework. Browser first; other platforms later (PWA → Tauri → Capacitor).
+- Visuals: **SVG vector graphics**, abstract geometry, dark background, thin glowing strokes. One theme throughout (no chapters/re-skins).
+- **Menu-based**: players buy/build from menus and never draw. The stage shows animated shapes and is clickable (taps give small bonuses).
+- **Recipes use logical shape counts** (based on real geometry). Only Energy costs scale with the number owned.
+- **Scarcity matters**: the player should always feel short of something. Upgrades are **gradual** (many small ranks), not big multipliers.
+- **Active play only**: the game pauses when the tab is hidden.
+- **No prestige.** There is an end goal (the Sphere); content may extend beyond it.
+- **Features are revealed gradually**: never show everything at once.
+- **Sound must be soothing.** Warm register (~200–900 Hz), sine waves, soft attacks, no constant drones. The owner noticed harshness twice; see §8.
+- **Pre-release: no save migrations.** If the save format changes incompatibly, bump the key in `src/core/save.ts` and add the old one to `OLD_KEYS`.
+- A **dev mode** must always exist for testing (time skip, resources, unlocks).
+
+## 3. Commands
+
+```bash
+npm install
+npm run dev        # Vite dev server (http://localhost:5173). Dev mode is on automatically.
+npm run typecheck  # tsc --noEmit (strict, noUnusedLocals/Parameters)
+npm run build      # typecheck + production build → dist/
+npm run sim        # balance simulator (bot plays headlessly, ~2s) → timeline + scarcity metrics
+npm run sim -- --hours 6 --verbose
+npm run smoke      # browser smoke test (headless Chrome) → pass/fail + screenshots in .smoke/
+```
+
+**Before committing, always run `npm run typecheck`, `npm run smoke`, and `npm run sim`** (the sim
+only matters if you touched balance or economy). Look at the `.smoke/*.png` screenshots
+after visual changes.
+
+Notes:
+- `smoke` needs Google Chrome installed (uses `playwright-core` with `channel: 'chrome'`).
+  It starts its own Vite server on a free port and uses a fresh browser profile.
+- Vite 8 refuses a second dev server for the same project ("command lock"). If the owner
+  is running `npm run dev`, test against `http://localhost:5173` instead of starting another one.
+- TypeScript is v7 (native). `tsx` runs the scripts.
+
+## 4. Architecture
+
+```
+index.html           static shell: #topbar, #inventory, #stage (svg), #menu, #toasts, #dev-panel
+src/
+  main.ts            wiring: Game + Stage + UI + Synth + DevTools, main loop, autosave, visibility pause
+  style.css          all styles (CSS variables at :root)
+  data/              ★ pure data & balance numbers (edit these to tune the game)
+    shapes.ts        13 shapes: recipe, costs, build time, production, sell value, color, orbit, size
+                     + PULSE and TEMPO generator constants
+    skills.ts        the Lattice: branches + 42 nodes (effects, costs, ring/lane layout)
+    reveals.ts       gradual-reveal rules (key → condition → toast message)
+  core/              game logic, no DOM (runs in Node for the simulator)
+    state.ts         GameState type + createInitialState()
+    game.ts          Game class: actions (spark, startBuild, sell, buySkill, buyPulse, buyTempo…), update(dt), simulate()
+    economy.ts       pure formulas: costs, production, build time, slots, spark/tap/pulse/sell, insight rate
+    skills.ts        Lattice logic: aggregated modifiers (cached), costs, visibility (fog of war), effect descriptions
+    events.ts        typed event emitter (GameEvents)
+    save.ts          localStorage save/load/export/import
+    format.ts        number/time formatting (fmt, fmtInt, fmtTime)
+  render/
+    geometry.ts      SVG helpers, polygon vertices, 3D wireframe models + projection, drawShape(), iconSvg()
+    stage.ts         animated stage: per-shape instance pools, orbits, recycling, effects, build progress at center
+  ui/
+    dom.ts           h() element helper, reveal(), setText()
+    ui.ts            top bar, inventory, constructor slots, build menu rows, toasts
+    lattice.ts       skill tree overlay view (SVG, pan/zoom, detail panel)
+  audio/
+    synth.ts         procedural Web Audio: pentatonic voices, echo, master lowpass, generative ambience
+  dev/
+    devtools.ts      dev panel (` key) + window.vertex console handle
+scripts/
+  sim.ts             balance simulator bot
+  smoke.ts           browser smoke test
+```
+
+### Data flow
+- **`GameState` is the single source of truth** (plain JSON, saved as-is). Render and UI read it every frame or tick and never keep their own copy of game data.
+- **All mutations go through `Game` methods.** Stage/UI call `game.spark()`, `game.startBuild(id)`, `game.buySkill(id)`, etc.
+- `Game` emits **events** (`buildStart`, `buildComplete`, `sell`, `skill`, `reveal`, `fail`, …). Sound, toasts and stage effects subscribe to them. `game.events.muted = true` during `simulate()` (time skip), so skips are silent.
+- `core/` and `data/` must stay **DOM-free**, because the simulator imports them in Node.
+
+### Main loop (`main.ts`)
+- `requestAnimationFrame` loop. Logic runs in **fixed steps of `TICK = 0.05s`** using an accumulator (×`dev.speed`). Real dt is capped at 0.25s, so there's no catch-up after a hidden tab.
+- `game.lag` = leftover accumulator time. Use `game.jobProgress(job)` for **smooth visual progress** between ticks (bars would stutter otherwise).
+- Stage renders every frame. UI `update()` runs at ~10 Hz. UI `frame()` (progress bars only) runs every frame.
+- Autosave every 10s, plus on `pagehide` and when the tab is hidden.
+
+### Economy rules (see `core/economy.ts`)
+- Shape energy cost = `baseEnergy × energyGrowth^owned × costMultiplier` (owned = current count, so consuming shapes lowers costs).
+- Production multiplier = `(1+shape%) × (1+all%) × (1+group%) × synergies`. Bonuses of the same kind add up; different kinds multiply.
+- Build time = `buildTime / (tempoSpeed × (1 + lattice buildSpeed))`.
+- Slots = `1 + lattice slots` (max 5 currently).
+- **Dots produce no Energy** (intentional, see CHANGELOG). Each spark gives Dots + Energy (`1 + income × (2% + lattice)`).
+
+### The Lattice (`data/skills.ts`, `core/skills.ts`, `ui/lattice.ts`)
+- Node = `{ id, branch, ring, lane, requires[], maxRank (0 = endless), effects[], cost: {energy,insight,shapes: [base, growth]}, icon, revealKey? }`.
+- Position: polar, `radius = ring × 130`, `angle = branchAngle + lane × 100 / radius`. Check new nodes visually for overlap (`npm run smoke` → `05-lattice-full.png`).
+- **Effects are declarative.** To add a new effect kind: extend the `Effect` union → `apply()` in `core/skills.ts` → `describeEffect()` → consume it in `economy.ts`.
+- `mods(s)` is cached per state object and keyed on `s.skillRev`. **Any code that changes `s.skills` must do `s.skillRev++`** (dev tools do this).
+- Visibility: `open` (prerequisites met), `unknown` (shown as "?", one step away), `hidden`. `revealKey` hides a node until a reveal key is set.
+
+### Stage (`render/stage.ts`)
+- One pool of SVG instances per shape, capped at `displayCap`. When the count is above the cap, instances are **recycled**: a new arrival still emerges from the center while an old one fades out. Consumed shapes fly into the center and replacements fade in. A slow "shimmer" keeps swapping instances. Don't remove this; the owner asked for it explicitly.
+- Instances move in **orbit bands** (`orbit: [inner, outer]`), each with its own radius, speed and wobble, and new ones are placed in the largest angular gap. Don't go back to single rings; the owner found them "weird".
+- 3D solids: `MODELS` in `geometry.ts` (vertices + edges by minimum distance), projected every frame with `update3D()`. Back edges are drawn dimmer.
+
+## 5. How to… (recipes)
+
+**Add a shape**
+1. `src/data/shapes.ts`: add the id to `ShapeId`, then a `DEFS` entry (order = tier). Pick a logical recipe.
+2. `src/render/geometry.ts`: 2D polygons go in `POLYGON_SIDES`; 3D shapes get a `MODELS` entry. Special shapes get a branch in `drawShape()`.
+3. `src/render/stage.ts` → `place()`: add a rotation style if the default isn't right.
+4. Reveals are automatic (`shapeRule` in `reveals.ts`: revealed once each ingredient has been built).
+5. Consider Lattice nodes that use it. Then run `npm run sim` and `npm run smoke`.
+
+**Add a Lattice node**: add it to `SKILLS` with a sensible `ring`/`lane`, check the layout in the smoke screenshot, then run the sim.
+
+**Add a reveal**: add a rule to `REVEALS`, then gate the UI with `reveal(el, !!state.revealed[key])`.
+
+**Add a sound**: add a method to `Synth` that uses `voice()` with sine, soft attack and a warm register. Rate-limit it with `throttle()`. Subscribe in `main.ts`.
+
+**Change balance**: edit `data/*.ts` → `npm run sim` → compare against the targets in `GAME_DESIGN.md` §9 → update that table.
+
+## 6. Dev mode
+
+- Automatic under `npm run dev`. In production builds use the `?dev` URL param (saved in localStorage; `?dev=0` turns it off).
+- Panel (` key): pause/speed 1–50×, skip +10s…+1h, instant builds, finish builds, add Energy/Insight/shapes, reveal all, Max/Clear Lattice, Pulse +1, save/export/import/log/RESET.
+- Console: `vertex.state`, `vertex.game`, `vertex.eco`, `vertex.skip(seconds)`.
+
+## 7. Conventions
+
+- TypeScript strict. No unused locals/params (the build fails otherwise).
+- Keep **balance numbers in `src/data/`**, not scattered through the logic.
+- Data-driven over special cases: prefer adding effect kinds or data fields to `if (id === 'x')` branches.
+- UI updates touch the DOM only when values change (`setText`, `classList.toggle`).
+- Write comments that explain *why*, especially for balance and UX choices.
+- Commit messages: imperative summary of the feature/fix.
+
+## 8. Pitfalls learned (don't repeat these)
+
+- **Audio harshness**: low constant sine drones (55–165 Hz) sound like PC fan noise. Pitches above ~1.2 kHz, triangle/square waves and fast attacks feel harsh. Ambient ranges must be **capped**: one version grew with shapes discovered and reached ~20 kHz.
+- **Repeated-build sounds** pile up with many slots. Automated build starts are silent (`auto` flag) and sounds are throttled.
+- **Toasts** must be capped (max 4 on screen). Bulk actions (dev tools, reveal all) can spam them.
+- **Progress bars** need per-frame updates plus interpolation (`jobProgress`), or they stutter at the 20 Hz tick.
+- **Number format**: rounding can produce "1000.0B". `fmt()` rolls over to the next suffix.
+- **Sim bot behaviour**: the bot reserves only the goal's *direct* ingredients. Reserving the whole recursive tree made it never invest or sell, which distorted balance conclusions. If sim results look odd, check bot logic before changing the numbers.
+- **Dots producing Energy** made Energy unlimited (Dots pile up endlessly). That's why they produce 0.
+- The Lattice overlay sits at `z-index: 50`, toasts at `80`, the dev panel at `100`.

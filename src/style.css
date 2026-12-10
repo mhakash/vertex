@@ -157,9 +157,6 @@ h3 { margin: 12px 0 6px; font-size: 11px; font-weight: 500; color: var(--muted);
 .chip.short { border-color: rgba(255, 138, 122, 0.4); }
 .row-glyph { color: var(--insight); font-size: 18px; }
 .row-glyph-tempo { color: var(--accent); font-size: 20px; }
-.row-theorem.ready { border-color: rgba(201, 167, 255, 0.3); }
-.row-theorem.ready:hover { background: rgba(201, 167, 255, 0.09); border-color: rgba(201, 167, 255, 0.6); }
-.row-theorem .row-cost { color: var(--insight); }
 .proven-item { font-size: 12px; color: var(--muted); padding: 3px 0; }
 
 /* ── Toasts ── */
