@@ -23,6 +23,11 @@ export interface Rules {
   pulse: { baseCost: number; growth: number; dotsPerLevel: number };
   /** Construction speed. Cost = baseCost × growth^level; speed = 1 + level × speedPerLevel. */
   tempo: { baseCost: number; growth: number; speedPerLevel: number };
+  /**
+   * Proving a Lattice rank takes time (one at a time):
+   * seconds = (node.time ?? baseSeconds + perRing × (ring − 1)) × rankGrowth^rank, capped at maxSeconds.
+   */
+  research: { baseSeconds: number; perRing: number; rankGrowth: number; maxSeconds: number };
   /** Discounts can never push costs below these multipliers. */
   floors: { energyCostMultiplier: number; skillCostMultiplier: number };
 }
@@ -49,6 +54,12 @@ export const RULES: Rules = {
     baseCost: n('tempo', 'baseCost', { min: 0 }),
     growth: n('tempo', 'growth', { min: 1 }),
     speedPerLevel: n('tempo', 'speedPerLevel', { min: 0 }),
+  },
+  research: {
+    baseSeconds: n('research', 'baseSeconds', { min: 0 }),
+    perRing: n('research', 'perRing', { min: 0 }),
+    rankGrowth: n('research', 'rankGrowth', { min: 1 }),
+    maxSeconds: n('research', 'maxSeconds', { min: 0 }),
   },
   floors: {
     energyCostMultiplier: n('floors', 'energyCostMultiplier', { min: 0 }),

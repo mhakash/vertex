@@ -1,18 +1,36 @@
 /**
  * The Lattice — skill tree view (full-screen overlay).
- * Radial SVG tree; drag to pan, wheel to zoom, click a node for details.
+ *
+ * Camera: drag (mouse or touch) to pan; WASD / arrow keys also pan smoothly,
+ * the wheel zooms toward the cursor, Space recenters.
+ * The detail card is anchored next to the selected node and follows it.
  */
 import { BRANCHES, LATTICE_LAYOUT, MAX_RING, SKILLS, SKILL_MAP, discoveryOf, type SkillNode } from '../data/skills';
 import { SHAPES, SHAPE_IDS, type ShapeId } from '../data/shapes';
 import * as sk from '../core/skills';
-import { fmt, fmtInt } from '../core/format';
+import { fmt, fmtInt, fmtTime } from '../core/format';
 import type { Game } from '../core/game';
-import { drawShape, iconSvg, svg } from '../render/geometry';
+import { drawShape, iconSvg, outline, svg } from '../render/geometry';
 import { h, setText } from './dom';
 
 const RING = LATTICE_LAYOUT.ringSpacing; // px between rings
 const LANE = LATTICE_LAYOUT.laneSpacing; // arc px per lane unit
 const TAU = Math.PI * 2;
+
+/** Camera tuning (screen px; independent of zoom). */
+const CAM = {
+  keySpeed: 420, // px/s with WASD / arrows (constant once moving; diagonals aren't faster)
+  keyRamp: 0.08, // s to reach full speed, and to stop after release — short, so it never feels floaty
+  smooth: 12, // higher = snappier easing toward the target
+  minZoom: 0.3,
+  maxZoom: 2.5,
+};
+const PAN_KEYS: Record<string, [number, number]> = {
+  w: [0, 1], arrowup: [0, 1], s: [0, -1], arrowdown: [0, -1],
+  a: [1, 0], arrowleft: [1, 0], d: [-1, 0], arrowright: [-1, 0],
+};
+/** A mouse/trackpad (has a keyboard) rather than touch. */
+const finePointer = () => window.matchMedia('(pointer: fine)').matches;
 
 interface NodeView {
   node: SkillNode;
@@ -25,6 +43,10 @@ interface NodeView {
   mystery: SVGTextElement | null;
   unknown: SVGTextElement;
   edges: SVGLineElement[];
+  /** Research animation: a progress ring, a turning scaffold, and the icon's outline drawing itself. */
+  progress: SVGCircleElement;
+  scaffold: SVGCircleElement;
+  build: SVGElement | null;
   x: number;
   y: number;
 }
@@ -49,7 +71,14 @@ export class Lattice {
   private viewport: SVGGElement;
   private views = new Map<string, NodeView>();
   private selected: string | null = null;
+  /** Camera actually shown, and where it is easing to. */
   private view = { x: 0, y: 0, k: 1 };
+  private target = { x: 0, y: 0, k: 1 };
+  private keys = new Set<string>();
+  /** Current key-pan velocity (px/s); eases toward the held direction over CAM.keyRamp. */
+  private keyVel = { x: 0, y: 0 };
+  private raf = 0;
+  private lastT = 0;
   private detail!: {
     root: HTMLElement;
     icon: HTMLElement;
@@ -60,8 +89,12 @@ export class Lattice {
     next: HTMLElement;
     cost: HTMLElement;
     btn: HTMLButtonElement;
+    time: HTMLElement;
+    bar: HTMLElement;
   };
   private costKey = '';
+  private fxLayer!: SVGGElement;
+  private fx: { el: SVGCircleElement; start: number; dur: number; r0: number; r1: number }[] = [];
   isOpen = false;
 
   constructor(private game: Game) {
@@ -71,7 +104,12 @@ export class Lattice {
 
     const head = h('div', { class: 'lattice-head' }, [
       h('div', { class: 'lattice-title', text: 'The Lattice' }),
-      h('div', { class: 'lattice-hint', text: 'drag to move · scroll to zoom · L / Esc to close' }),
+      h('div', {
+        class: 'lattice-hint',
+        text: finePointer()
+          ? 'drag or WASD / arrows to move · scroll to zoom · Space to recenter · L / Esc to close'
+          : 'drag to move · tap a node for details',
+      }),
     ]);
     const close = h('button', { class: 'icon-btn lattice-close', text: '✕', title: 'Close (Esc)' });
     close.addEventListener('click', () => this.close());
@@ -90,25 +128,49 @@ export class Lattice {
       v.g.classList.remove('just');
       void v.g.getBoundingClientRect();
       v.g.classList.add('just');
+      if (this.isOpen) this.burst(v);
     });
 
     window.addEventListener('keydown', (e) => {
-      if (e.target instanceof HTMLInputElement) return;
-      if (e.key === 'Escape' && this.isOpen) this.close();
-      if ((e.key === 'l' || e.key === 'L') && this.game.state.revealed.lattice) this.toggle();
+      if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if ((k === 'l') && this.game.state.revealed.lattice) return this.toggle();
+      if (!this.isOpen) return;
+      if (k === 'escape') {
+        // Like a game menu: first deselect, then close.
+        if (this.selected) this.select(null);
+        else this.close();
+      } else if (PAN_KEYS[k]) {
+        this.keys.add(k);
+        e.preventDefault();
+      } else if (k === ' ' || k === 'home') {
+        this.fit(false);
+        e.preventDefault();
+      } else if (k === '+' || k === '=' || k === '-' || k === '_') {
+        const r = this.svgEl.getBoundingClientRect();
+        this.zoomAt(r.width / 2, r.height / 2, k === '+' || k === '=' ? 1.25 : 0.8);
+      }
     });
+    window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
+    window.addEventListener('blur', () => this.keys.clear());
   }
 
   open(): void {
     this.isOpen = true;
     this.el.hidden = false;
     this.update();
-    this.fit();
+    this.fit(true);
+    this.lastT = performance.now();
+    cancelAnimationFrame(this.raf);
+    this.raf = requestAnimationFrame((t) => this.frame(t));
   }
 
   close(): void {
     this.isOpen = false;
     this.el.hidden = true;
+    this.keys.clear();
+    this.keyVel = { x: 0, y: 0 };
+    cancelAnimationFrame(this.raf);
   }
 
   toggle(): void {
@@ -147,6 +209,7 @@ export class Lattice {
     svg('circle', { r: 30, class: 'lat-origin-halo' }, origin);
     svg('circle', { r: 9, fill: '#e8f4ff', filter: 'url(#glow)' }, origin);
     const nodeLayer = svg('g', { class: 'lat-nodes' }, this.viewport);
+    this.fxLayer = svg('g', { class: 'lat-fx' }, this.viewport);
 
     for (const n of SKILLS) {
       const { x, y } = nodePos(n);
@@ -170,6 +233,21 @@ export class Lattice {
       const unknown = svg('text', { class: 'lat-unknown', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, g);
       unknown.textContent = '?';
 
+      // Research visuals (hidden until this node is being proven)
+      const scaffold = svg('circle', { r: 28, class: 'lat-scaffold' }, g);
+      const progress = svg('circle', {
+        r: 28, class: 'lat-progress', pathLength: 100, 'stroke-dasharray': 100, 'stroke-dashoffset': 100,
+        transform: 'rotate(-90)',
+      }, g);
+      let build: SVGElement | null = null;
+      if (isShape(n.icon) && n.icon !== 'dot') {
+        build = outline(n.icon, 13, g);
+        build.setAttribute('class', 'lat-build');
+        build.setAttribute('pathLength', '100');
+        build.setAttribute('stroke-dasharray', '100');
+        build.setAttribute('stroke-dashoffset', '100');
+      }
+
       const pips: SVGCircleElement[] = [];
       if (n.maxRank > 1) {
         for (let i = 0; i < n.maxRank; i++) {
@@ -187,7 +265,7 @@ export class Lattice {
         edges.push(svg('line', { x1: p.x, y1: p.y, x2: x, y2: y, class: 'lat-edge' }, edgeLayer));
         edges[edges.length - 1].style.setProperty('--c', color);
       }
-      this.views.set(n.id, { node: n, g, pips, level, label, icon, mystery, unknown, edges, x, y });
+      this.views.set(n.id, { node: n, g, pips, level, label, icon, mystery, unknown, edges, x, y, progress, scaffold, build });
     }
   }
 
@@ -201,9 +279,13 @@ export class Lattice {
     const cost = h('div', { class: 'ld-cost' });
     const btn = h('button', { class: 'ld-btn', text: 'Prove' });
     btn.addEventListener('click', () => {
-      if (this.selected) this.game.buySkill(this.selected);
+      if (!this.selected) return;
+      if (this.game.state.research?.node === this.selected) this.game.cancelResearch();
+      else this.game.buySkill(this.selected);
       this.update();
     });
+    const time = h('div', { class: 'ld-time' });
+    const bar = h('div', { class: 'ld-bar' }, [h('div', { class: 'ld-bar-fill' })]);
     const root = h('div', { class: 'lattice-detail' }, [
       h('div', { class: 'ld-head' }, [icon, h('div', {}, [name, meta])]),
       flavor,
@@ -212,66 +294,132 @@ export class Lattice {
       next,
       h('div', { class: 'ld-section', text: 'Cost' }),
       cost,
+      time,
+      bar,
       btn,
     ]);
     root.hidden = true;
-    this.detail = { root, icon, name, meta, flavor, now, next, cost, btn };
+    this.detail = { root, icon, name, meta, flavor, now, next, cost, btn, time, bar: bar.firstElementChild as HTMLElement };
   }
 
   // ───────────────────────── input ─────────────────────────
 
   private bindInput(): void {
-    let down: { x: number; y: number; vx: number; vy: number } | null = null;
+    let down: { id: number; x: number; y: number; vx: number; vy: number } | null = null;
     let moved = false;
 
     this.svgEl.addEventListener('pointerdown', (e) => {
-      down = { x: e.clientX, y: e.clientY, vx: this.view.x, vy: this.view.y };
+      down = { id: e.pointerId, x: e.clientX, y: e.clientY, vx: this.target.x, vy: this.target.y };
       moved = false;
       this.svgEl.setPointerCapture(e.pointerId);
     });
     this.svgEl.addEventListener('pointermove', (e) => {
-      if (!down) return;
+      if (!down || down.id !== e.pointerId) return;
       const dx = e.clientX - down.x;
       const dy = e.clientY - down.y;
       if (!moved && Math.hypot(dx, dy) > 4) moved = true;
       if (moved) {
-        this.view.x = down.vx + dx;
-        this.view.y = down.vy + dy;
+        this.target.x = this.view.x = down.vx + dx;
+        this.target.y = this.view.y = down.vy + dy;
         this.applyView();
       }
     });
     this.svgEl.addEventListener('pointerup', (e) => {
-      if (!down) return;
+      if (!down || down.id !== e.pointerId) return;
       down = null;
       if (moved) return;
-      // A click: find the node under the pointer.
+      // A click/tap: find the node under the pointer.
       const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-node]');
       const id = target?.getAttribute('data-node') ?? null;
       this.select(id && this.views.get(id)?.g.classList.contains('open') ? id : null);
     });
+    this.svgEl.addEventListener('pointercancel', () => (down = null));
     this.svgEl.addEventListener(
       'wheel',
       (e) => {
         e.preventDefault();
         const r = this.svgEl.getBoundingClientRect();
-        const cx = e.clientX - r.left - r.width / 2;
-        const cy = e.clientY - r.top - r.height / 2;
-        const k2 = Math.min(2.5, Math.max(0.3, this.view.k * Math.exp(-e.deltaY * 0.0015)));
-        // keep the point under the cursor fixed
-        const wx = (cx - this.view.x) / this.view.k;
-        const wy = (cy - this.view.y) / this.view.k;
-        this.view.k = k2;
-        this.view.x = cx - wx * k2;
-        this.view.y = cy - wy * k2;
-        this.applyView();
+        this.zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0015));
       },
       { passive: false },
     );
     window.addEventListener('resize', () => this.isOpen && this.applyView());
   }
 
-  /** Fit the view to the currently visible part of the tree. */
-  private fit(): void {
+  /** Zoom the target camera by `factor`, keeping the point under (sx, sy) (svg px) in place. */
+  private zoomAt(sx: number, sy: number, factor: number): void {
+    const r = this.svgEl.getBoundingClientRect();
+    const cx = sx - r.width / 2;
+    const cy = sy - r.height / 2;
+    const t = this.target;
+    const k2 = Math.min(CAM.maxZoom, Math.max(CAM.minZoom, t.k * factor));
+    const wx = (cx - t.x) / t.k;
+    const wy = (cy - t.y) / t.k;
+    t.k = k2;
+    t.x = cx - wx * k2;
+    t.y = cy - wy * k2;
+  }
+
+  /** Per-frame camera: key panning, easing toward the target, card placement. */
+  private frame(now: number): void {
+    if (!this.isOpen) return;
+    const dt = Math.min(0.05, (now - this.lastT) / 1000);
+    this.lastT = now;
+    const t = this.target;
+
+    // Keys move the camera directly (not via the eased target), so there's no lag on
+    // press and no drift after release: a short ramp, then a steady speed.
+    let dx = 0;
+    let dy = 0;
+    for (const k of this.keys) {
+      dx += PAN_KEYS[k][0];
+      dy += PAN_KEYS[k][1];
+    }
+    dx = Math.sign(dx); // W + ↑ together isn't double speed
+    dy = Math.sign(dy);
+    const len = Math.hypot(dx, dy) || 1;
+    const kv = this.keyVel;
+    const ramp = Math.min(1, dt / CAM.keyRamp);
+    kv.x += ((dx / len) * CAM.keySpeed - kv.x) * ramp;
+    kv.y += ((dy / len) * CAM.keySpeed - kv.y) * ramp;
+    if (Math.abs(kv.x) < 1 && !dx) kv.x = 0;
+    if (Math.abs(kv.y) < 1 && !dy) kv.y = 0;
+    if (kv.x || kv.y) {
+      // Move view and target together so an in-progress zoom/recenter ease isn't disturbed.
+      const bx = t.x;
+      const by = t.y;
+      t.x += kv.x * dt;
+      t.y += kv.y * dt;
+      this.clampTarget();
+      this.view.x += t.x - bx;
+      this.view.y += t.y - by;
+      this.applyView();
+    }
+
+    const a = 1 - Math.exp(-dt * CAM.smooth);
+    const v = this.view;
+    const settled = Math.abs(t.x - v.x) < 0.1 && Math.abs(t.y - v.y) < 0.1 && Math.abs(t.k - v.k) < 0.0005;
+    if (!settled) {
+      v.x += (t.x - v.x) * a;
+      v.y += (t.y - v.y) * a;
+      v.k += (t.k - v.k) * a;
+      this.applyView();
+    }
+    this.animateResearch(now / 1000);
+    this.placeCard();
+    this.raf = requestAnimationFrame((n) => this.frame(n));
+  }
+
+  /** Keep the tree on screen: the view center may not leave the outermost ring. */
+  private clampTarget(): void {
+    const t = this.target;
+    const lim = (MAX_RING + 1) * RING * t.k;
+    t.x = Math.max(-lim, Math.min(lim, t.x));
+    t.y = Math.max(-lim, Math.min(lim, t.y));
+  }
+
+  /** Fit the view to the currently visible part of the tree (instant on open, eased on Space). */
+  private fit(instant: boolean): void {
     const r = this.svgEl.getBoundingClientRect();
     let minX = -60, maxX = 60, minY = -60, maxY = 60;
     for (const v of this.views.values()) {
@@ -281,13 +429,16 @@ export class Lattice {
       minY = Math.min(minY, v.y - 50);
       maxY = Math.max(maxY, v.y + 60);
     }
-    const availW = r.width - 360; // leave room for the detail panel
+    const availW = r.width - 60;
     const availH = r.height - 90;
     const k = Math.max(0.45, Math.min(1.25, availW / (maxX - minX), availH / (maxY - minY)));
     const cx = (minX + maxX) / 2;
     const cy = (minY + maxY) / 2;
-    this.view = { x: -cx * k - 170, y: -cy * k + 20, k };
-    this.applyView();
+    this.target = { x: -cx * k, y: -cy * k + 20, k };
+    if (instant) {
+      this.view = { ...this.target };
+      this.applyView();
+    }
   }
 
   private applyView(): void {
@@ -296,12 +447,127 @@ export class Lattice {
     this.viewport.setAttribute('transform', `translate(${(r.width / 2 + x).toFixed(1)} ${(r.height / 2 + y).toFixed(1)}) scale(${k.toFixed(3)})`);
   }
 
+  /**
+   * Every frame while a rank is being proven: the ring fills, a dashed scaffold turns,
+   * the icon's outline draws itself (like a build on the stage) and a countdown shows.
+   */
+  private animateResearch(t: number): void {
+    const r = this.game.state.research;
+    const v = r ? this.views.get(r.node) : null;
+    if (r && v) {
+      const p = this.game.researchProgress(r);
+      v.progress.setAttribute('stroke-dashoffset', (100 * (1 - p)).toFixed(2));
+      v.scaffold.setAttribute('transform', `rotate(${(t * 40) % 360})`);
+      if (v.build) {
+        v.build.setAttribute('stroke-dashoffset', (100 * (1 - p)).toFixed(2));
+        v.build.setAttribute('transform', `rotate(${(t * 25) % 360})`);
+      }
+      // A discovery's "?" fades as its form takes shape.
+      if (v.mystery && v.mystery.style.display !== 'none') v.mystery.setAttribute('opacity', (1 - p).toFixed(2));
+      setText(v.level, fmtTime(Math.max(0, r.duration - r.elapsed)));
+      this.detail.bar.style.transform = `scaleX(${p.toFixed(4)})`;
+    }
+    // Completion bursts
+    this.fx = this.fx.filter((f) => {
+      const k = Math.min(1, Math.max(0, (t - f.start) / f.dur)); // the 2nd ring starts a beat later
+      const e = 1 - Math.pow(1 - k, 3);
+      f.el.setAttribute('r', (f.r0 + (f.r1 - f.r0) * e).toFixed(1));
+      f.el.setAttribute('opacity', ((1 - k) * 0.9).toFixed(2));
+      if (k >= 1) f.el.remove();
+      return k < 1;
+    });
+  }
+
+  /** A proven rank: two rings ripple out of the node. */
+  private burst(v: NodeView): void {
+    const t = performance.now() / 1000;
+    const color = BRANCHES[v.node.branch].color;
+    [[26, 70, 0.9], [26, 110, 1.4]].forEach(([r0, r1, dur], i) => {
+      const el = svg('circle', { cx: v.x, cy: v.y, r: r0, class: 'lat-burst', stroke: color }, this.fxLayer);
+      this.fx.push({ el, start: t + i * 0.12, dur, r0, r1 });
+    });
+    if (v.mystery) v.mystery.removeAttribute('opacity');
+  }
+
+  /** Screen position (px, relative to the overlay) of a node under the current view. */
+  private screenPos(v: NodeView): { x: number; y: number } {
+    const r = this.svgEl.getBoundingClientRect();
+    return { x: r.width / 2 + this.view.x + v.x * this.view.k, y: r.height / 2 + this.view.y + v.y * this.view.k };
+  }
+
+  /**
+   * Anchor the detail card beside the selected node: right of it, else left,
+   * else below/above (narrow screens). Hidden while the node is off screen.
+   */
+  private placeCard(): void {
+    const card = this.detail.root;
+    const v = this.selected ? this.views.get(this.selected) : null;
+    if (!v || card.hidden) return;
+    const r = this.svgEl.getBoundingClientRect();
+    const p = this.screenPos(v);
+    const w = card.offsetWidth;
+    const hgt = card.offsetHeight;
+    const M = 12; // margin from the overlay edges
+    const top0 = 48; // keep clear of the title row
+    const gap = 34 * this.view.k + 12; // node radius + breathing room
+    const onScreen = p.x > -20 && p.x < r.width + 20 && p.y > -20 && p.y < r.height + 20;
+    card.style.visibility = onScreen ? '' : 'hidden';
+    const clampY = (y: number) => Math.max(top0, Math.min(r.height - hgt - M, y));
+    const clampX = (x: number) => Math.max(M, Math.min(r.width - w - M, x));
+    let x: number;
+    let y: number;
+    let side: string;
+    if (p.x + gap + w <= r.width - M) {
+      [x, y, side] = [p.x + gap, clampY(p.y - hgt / 2), 'right'];
+    } else if (p.x - gap - w >= M) {
+      [x, y, side] = [p.x - gap - w, clampY(p.y - hgt / 2), 'left'];
+    } else if (p.y + gap + hgt <= r.height - M) {
+      [x, y, side] = [clampX(p.x - w / 2), p.y + gap, 'below'];
+    } else {
+      [x, y, side] = [clampX(p.x - w / 2), Math.max(top0, p.y - gap - hgt), 'above'];
+    }
+    card.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    card.dataset.side = side;
+  }
+
+  /** On selection, ease the camera just enough that the node and its card both fit on screen. */
+  private bringIntoView(id: string): void {
+    const v = this.views.get(id);
+    if (!v) return;
+    const r = this.svgEl.getBoundingClientRect();
+    const card = this.detail.root;
+    const k = this.target.k;
+    const need = 34 * k + 12 + card.offsetWidth; // node + card beside it
+    // Node position under the *target* camera.
+    const px = r.width / 2 + this.target.x + v.x * k;
+    const py = r.height / 2 + this.target.y + v.y * k;
+    const M = 24;
+    const fitsRight = px + need <= r.width - M && px >= M;
+    const fitsLeft = px - need >= M && px <= r.width - M;
+    const wide = r.width >= need * 2 + 60;
+    if (wide && !fitsRight && !fitsLeft) {
+      // Put the node a bit left of center so the card has room on the right.
+      this.target.x += r.width / 2 - card.offsetWidth / 2 - px;
+    }
+    if (py < 70 || py > r.height - 40) this.target.y += r.height / 2 - py;
+    if (!wide && (px < M || px > r.width - M)) this.target.x += r.width / 2 - px;
+    this.clampTarget();
+  }
+
   private select(id: string | null): void {
     if (this.selected) this.views.get(this.selected)?.g.classList.remove('selected');
     this.selected = id;
     this.costKey = '';
     if (id) this.views.get(id)?.g.classList.add('selected');
     this.update();
+    if (id) {
+      this.bringIntoView(id);
+      // restart the pop-in animation
+      const card = this.detail.root;
+      card.classList.remove('pop');
+      void card.offsetWidth;
+      card.classList.add('pop');
+    }
   }
 
   // ───────────────────────── update ─────────────────────────
@@ -321,7 +587,9 @@ export class Lattice {
       g.classList.toggle('maxed', sk.isMaxed(s, n));
       g.classList.toggle('affordable', sk.canBuySkill(s, n));
       v.pips.forEach((p, i) => p.classList.toggle('on', i < rank));
-      setText(v.level, n.maxRank === 0 && rank > 0 ? `∞ ${rank}` : '');
+      const researching = s.research?.node === n.id;
+      g.classList.toggle('researching', researching);
+      if (!researching) setText(v.level, n.maxRank === 0 && rank > 0 ? `∞ ${rank}` : '');
       setText(v.label, vis === 'unknown' ? '?' : nodeName(n, rank));
       if (v.mystery) {
         // Until it's discovered, a discovery node hides its shape.
@@ -333,6 +601,7 @@ export class Lattice {
         e.classList.toggle('hidden', vis === 'hidden');
         e.classList.toggle('active', parentOwned && vis !== 'hidden');
         e.classList.toggle('owned', rank > 0);
+        e.classList.toggle('flowing', researching);
       }
     }
     this.updateDetail();
@@ -375,7 +644,7 @@ export class Lattice {
         if (c.energy) lines.push(h('div', { class: 'ld-cost-line', attrs: { 'data-k': 'energy' } }, [h('span', { class: 'ld-ci', text: 'E' }), h('span', { text: fmt(c.energy) })]));
         if (c.insight) lines.push(h('div', { class: 'ld-cost-line', attrs: { 'data-k': 'insight' } }, [h('span', { class: 'ld-ci ld-ci-insight', text: '◇' }), h('span', { text: fmt(c.insight) })]));
         for (const [k, v] of Object.entries(c.shapes) as [ShapeId, number][]) {
-          lines.push(h('div', { class: 'ld-cost-line', attrs: { 'data-k': k } }, [iconSvg(k, 16), h('span', { text: `${fmtInt(v)} ${SHAPES[k].plural}` })]));
+          lines.push(h('div', { class: 'ld-cost-line', attrs: { 'data-k': k } }, [iconSvg(k, 16), h('span', { text: `${fmtInt(v)} ${v === 1 ? SHAPES[k].name : SHAPES[k].plural}` })]));
         }
       }
       d.cost.replaceChildren(...lines);
@@ -387,8 +656,22 @@ export class Lattice {
       line.classList.toggle('short', have < need);
     }
 
-    const can = sk.canBuySkill(s, n);
-    d.btn.disabled = !can;
-    setText(d.btn, maxed ? 'Mastered' : rank > 0 ? `Advance to rank ${rank + 1}` : 'Prove');
+    const r = s.research;
+    const mine = r?.node === id;
+    d.root.classList.toggle('proving', mine);
+    if (mine) {
+      d.btn.disabled = false;
+      setText(d.btn, 'Cancel (full refund)');
+      setText(d.time, `Proving… ${fmtTime(Math.max(0, r!.duration - r!.elapsed))} left`);
+    } else {
+      d.btn.disabled = !sk.canBuySkill(s, n);
+      setText(
+        d.btn,
+        maxed ? 'Mastered'
+        : r ? `Proving ${SKILL_MAP[r.node].name}…`
+        : rank > 0 ? `Advance to rank ${rank + 1}` : 'Prove',
+      );
+      setText(d.time, maxed ? '' : `Takes ${fmtTime(sk.researchTime(s, n))}`);
+    }
   }
 }

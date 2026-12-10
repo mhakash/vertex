@@ -45,6 +45,8 @@ let t = 0;
 let slotIdleEnergy = 0;
 let slotIdleShapes = 0;
 let slotSamples = 0;
+let researchBusy = 0;
+let researchSamples = 0;
 let bankedSum = 0;
 let bankedSamples = 0;
 
@@ -257,6 +259,8 @@ function botStep() {
   slotIdleEnergy += idleE;
   slotIdleShapes += idleS;
   slotSamples += s.slots.length;
+  researchBusy += s.research ? 1 : 0;
+  researchSamples++;
   if (eps > 0) {
     bankedSum += Math.min(s.energy / eps, 3600);
     bankedSamples++;
@@ -319,4 +323,5 @@ console.log(`  total ranks bought: ${s.stats.skillsBought}`);
 console.log('\n── Scarcity ──');
 console.log(`  slot-time idle waiting for Energy : ${((slotIdleEnergy / slotSamples) * 100).toFixed(1)}%`);
 console.log(`  slot-time idle waiting for Shapes : ${((slotIdleShapes / slotSamples) * 100).toFixed(1)}%`);
+console.log(`  Lattice research busy              : ${((researchBusy / researchSamples) * 100).toFixed(1)}% of the time`);
 console.log(`  avg banked Energy (seconds of income): ${fmtTime(bankedSum / Math.max(1, bankedSamples))}`);

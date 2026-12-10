@@ -178,8 +178,18 @@ export function canAffordSkill(s: GameState, n: SkillNode): boolean {
   return (Object.entries(c.shapes) as [ShapeId, number][]).every(([k, v]) => s.shapes[k] >= v);
 }
 
+/** Seconds to prove the NEXT rank (see economy.json `research`). */
+export function researchTime(s: GameState, n: SkillNode): number {
+  const R = RULES.research;
+  const base = n.time ?? R.baseSeconds + R.perRing * (n.ring - 1);
+  return Math.min(R.maxSeconds, base * Math.pow(R.rankGrowth, rankOf(s, n.id)));
+}
+
+/** Only one rank can be proven at a time. */
+export const isResearching = (s: GameState) => s.research !== null;
+
 export function canBuySkill(s: GameState, n: SkillNode): boolean {
-  return visibility(s, n) === 'open' && !isMaxed(s, n) && canAffordSkill(s, n);
+  return !isResearching(s) && visibility(s, n) === 'open' && !isMaxed(s, n) && canAffordSkill(s, n);
 }
 
 export function anySkillAffordable(s: GameState): boolean {

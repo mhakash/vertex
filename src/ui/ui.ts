@@ -77,6 +77,9 @@ export class UI {
   private pulse!: Row;
   readonly lattice: Lattice;
   private latticeBtn!: HTMLButtonElement;
+  /** Research progress on the Lattice button, so it's visible while the Lattice is closed. */
+  private latticeTimer!: HTMLElement;
+  private latticeBar!: HTMLElement;
   private tempo!: Row;
   private groupHeads = new Map<ShapeGroup, { head: HTMLElement; ids: ShapeId[] }>();
   private genHead!: HTMLElement;
@@ -135,9 +138,13 @@ export class UI {
     this.energyBox.hidden = true;
     this.insightBox.hidden = true;
     res.append(this.energyBox, this.insightBox);
+    this.latticeTimer = h('span', { class: 'lattice-btn-timer' });
+    this.latticeBar = h('span', { class: 'lattice-btn-bar' });
     this.latticeBtn = h('button', { class: 'lattice-btn', title: 'Open the Lattice (L)' }, [
       h('span', { class: 'lattice-btn-icon', text: '✳' }),
       h('span', { text: 'Lattice' }),
+      this.latticeTimer,
+      this.latticeBar,
     ]);
     this.latticeBtn.hidden = true;
     this.latticeBtn.addEventListener('click', () => this.lattice.toggle());
@@ -391,6 +398,13 @@ export class UI {
   /** Every animation frame: only cheap, smooth things (progress bars). */
   frame(): void {
     const s = this.game.state;
+    const r = s.research;
+    this.latticeBtn.classList.toggle('proving', !!r);
+    if (r) {
+      this.latticeBar.style.transform = `scaleX(${this.game.researchProgress(r).toFixed(4)})`;
+      setText(this.latticeTimer, fmtTime(Math.max(0, r.duration - r.elapsed)));
+      this.latticeBtn.title = `Proving ${SKILL_MAP[r.node].name} — open the Lattice (L)`;
+    }
     s.slots.forEach((slot, i) => {
       const r = this.slots[i];
       if (!r) return;

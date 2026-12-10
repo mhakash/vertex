@@ -3,6 +3,16 @@
 Newest first. Each entry records **what** changed and **why** (the owner's feedback),
 so future work doesn't undo deliberate decisions.
 
+## Unreleased — Timed research
+- **Proving a Lattice rank takes time**, one at a time (costs up front, cancel refunds). Durations come from `economy.json` `research` (ring-based, growing per rank) or a node's `time` (discovery nodes: 6s → 120s). *Why: the owner felt upgrades had no interesting animation and wanted them constructed like shapes.*
+- Animation: filling ring, turning scaffold, the icon's outline drawing itself (a discovery's "?" fades as its shape appears), energy flowing along edges, countdown, ripple on completion. The ✳ Lattice button shows a countdown and bar; the card shows "Proving… Ns left" with a progress bar.
+- Sim: Sphere ~1h54m (was 2h06m), 174 ranks; reports how busy research is (~43%). Shape costs now say "1 Tetrahedron" not "1 Tetrahedra".
+
+## Unreleased — Lattice camera & anchored card
+- WASD / arrow keys pan smoothly (plus drag, as before); wheel/+/− zoom toward the cursor; Space recenters. *Why: the owner wanted the Lattice to feel game-like on PC. Screen-edge panning and disabling mouse drag were tried and reverted at the owner's request.*
+- The detail card is anchored next to the selected node and follows it (above/below on phones), instead of sitting top right.
+- Esc closes the card first, then the Lattice.
+
 ## Unreleased — Discovery
 - **Shapes must be discovered in the Lattice.** Once sensed, a shape appears as a dashed "Unknown form" row; a new **Forms** branch (11 nodes, one per shape after the Line) reveals each one when proven. Nodes that would spoil an undiscovered shape stay hidden. *Why: the owner felt reveals came too fast and wanted real discovery and progression.*
 - **Slower reveals:** Line at 10 Dots (was 2); the Lattice at 3 Lines; each shape is sensed only after several builds of the previous tier (e.g. Triangle at 8 Lines, Square at 6 Triangles).

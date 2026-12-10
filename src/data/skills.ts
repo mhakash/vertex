@@ -59,6 +59,8 @@ export interface SkillNode {
   lane: number;
   requires: string[];
   maxRank: number; // 0 = endless
+  /** Optional: seconds to prove rank 1 (overrides the ring-based default in economy.json `research`). */
+  time?: number;
   effects: Effect[];
   cost: CostSpec;
   /** Icon: a shape id, or a short glyph. */
@@ -163,6 +165,7 @@ function parseNode(v: unknown, i: number): SkillNode {
     icon: str(d.icon, `${w}.icon`),
   };
   if (d.revealKey !== undefined) node.revealKey = str(d.revealKey, `${w}.revealKey`);
+  if (d.time !== undefined) node.time = num(d.time, `${w}.time`, { min: 0 });
   return node;
 }
 

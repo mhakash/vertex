@@ -79,8 +79,16 @@ try {
   await page.waitForTimeout(200);
   await page.locator('.ld-btn').click();
   s = await state(page);
-  check('lattice node purchase', (s.skills.point_density ?? 0) === 1);
+  check('proving starts a timed research', s.research?.node === 'point_density' && !(s.skills.point_density > 0));
+  check('research shows on the node', (await page.locator('.lat-node[data-node="point_density"].researching').count()) === 1);
+  await page.evaluate(() => (window as any).vertex.game.completeBuilds()); // also finishes research
+  await page.waitForTimeout(300);
+  s = await state(page);
+  check('lattice node purchase', (s.skills.point_density ?? 0) === 1 && s.research === null);
   await shot('03-lattice-early');
+  // Esc closes the open card first, then the Lattice.
+  await page.keyboard.press('Escape');
+  check('Esc closes the card first', (await page.locator('.lattice-detail').isHidden()) && (await page.locator('#lattice').isVisible()));
   await page.keyboard.press('Escape');
   check('lattice closes with Esc', await page.locator('#lattice').isHidden());
 
@@ -98,7 +106,14 @@ try {
   await page.waitForTimeout(300);
   check('unknown row opens its Lattice node', (await page.locator('.lat-node[data-node="closure"].selected').count()) === 1);
   await shot('03c-discovery-node');
+  const card = (await page.locator('.lattice-detail').boundingBox())!;
+  const nodeBox = (await page.locator('.lat-node[data-node="closure"]').boundingBox())!;
+  check('card sits next to its node', Math.abs(card.x - (nodeBox.x + nodeBox.width)) < 60 || Math.abs(card.x + card.width - nodeBox.x) < 60,
+    `card x=${Math.round(card.x)} node x=${Math.round(nodeBox.x)}`);
   await page.locator('.ld-btn').click();
+  await page.evaluate(() => (window as any).vertex.game.completeBuilds());
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
   await page.waitForTimeout(300);
   check('discovery makes the shape buildable', await page.locator('.row-triangle').isVisible());

@@ -233,6 +233,13 @@ h3 { margin: 12px 0 6px; font-size: 11px; font-weight: 500; color: var(--muted);
 }
 .lattice-btn:hover, .lattice-btn.active { background: rgba(201, 167, 255, 0.18); }
 .lattice-btn-icon { font-size: 14px; }
+.lattice-btn-timer { display: none; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--text); opacity: 0.85; }
+.lattice-btn.proving .lattice-btn-timer { display: inline; }
+.lattice-btn.proving .lattice-btn-icon { display: inline-block; animation: spin 4s linear infinite; }
+.lattice-btn-bar { position: absolute; left: 12px; right: 12px; bottom: 2px; height: 2px; border-radius: 1px; background: var(--insight);
+  transform-origin: left; transform: scaleX(0); opacity: 0; box-shadow: 0 0 6px var(--insight); }
+.lattice-btn.proving .lattice-btn-bar { opacity: 1; }
+@keyframes spin { to { transform: rotate(360deg); } }
 .lattice-btn.badge::after {
   content: ''; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: 50%;
   background: var(--insight); box-shadow: 0 0 8px var(--insight); animation: breathe 1.6s ease-in-out infinite;
@@ -290,6 +297,26 @@ h3 { margin: 12px 0 6px; font-size: 11px; font-weight: 500; color: var(--muted);
 .lat-level { fill: var(--c); font-size: 10px; pointer-events: none; }
 .lat-node.just .lat-bg { animation: lat-burst 0.7s ease-out; }
 
+/* ── Proving a rank (timed research) ── */
+.lat-scaffold, .lat-progress, .lat-build { fill: none; pointer-events: none; opacity: 0; transition: opacity 0.3s; }
+.lat-scaffold { stroke: var(--c); stroke-width: 1; stroke-dasharray: 2 5; }
+.lat-progress { stroke: var(--c); stroke-width: 2.4; stroke-linecap: round; filter: drop-shadow(0 0 4px var(--c)); }
+.lat-build { stroke: var(--c); stroke-width: 1.4; stroke-linejoin: round; filter: drop-shadow(0 0 3px var(--c)); }
+.lat-node.researching .lat-scaffold { opacity: 0.5; }
+.lat-node.researching .lat-progress, .lat-node.researching .lat-build { opacity: 1; }
+/* the finished icon steps back while its outline is being constructed */
+.lat-node.researching .lat-icon { opacity: 0.15; }
+.lat-node.researching .lat-bg { animation: lat-proving 1.6s ease-in-out infinite; }
+.lat-node.researching .lat-level { font-variant-numeric: tabular-nums; fill: #fff; }
+/* energy flows from the parents into the node being proven */
+.lat-edge.flowing { opacity: 0.85; stroke-dasharray: 4 6; stroke-width: 1.6; animation: lat-flow 0.5s linear infinite; }
+.lat-burst { fill: none; stroke-width: 1.6; pointer-events: none; }
+@keyframes lat-flow { to { stroke-dashoffset: -10; } }
+@keyframes lat-proving {
+  0%, 100% { filter: drop-shadow(0 0 3px var(--c)); }
+  50% { filter: drop-shadow(0 0 12px var(--c)); }
+}
+
 @keyframes lat-ready {
   0%, 100% { filter: drop-shadow(0 0 2px var(--c)); }
   50% { filter: drop-shadow(0 0 10px var(--c)); }
@@ -302,11 +329,14 @@ h3 { margin: 12px 0 6px; font-size: 11px; font-weight: 500; color: var(--muted);
 
 /* ── Lattice detail panel ── */
 .lattice-detail {
-  position: absolute; right: 18px; top: 56px; width: 300px;
+  /* Positioned beside the selected node every frame (see placeCard in ui/lattice.ts). */
+  position: absolute; left: 0; top: 0; width: min(300px, calc(100% - 24px)); will-change: transform;
   background: rgba(12, 14, 24, 0.94); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
   border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px;
   box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
 }
+.lattice-detail.pop { animation: ld-pop 0.18s ease-out; }
+@keyframes ld-pop { from { opacity: 0; } to { opacity: 1; } }
 .ld-head { display: flex; gap: 12px; align-items: center; }
 .ld-icon { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
   border: 1px solid color-mix(in srgb, var(--c) 50%, transparent); border-radius: 50%; }
@@ -327,3 +357,8 @@ h3 { margin: 12px 0 6px; font-size: 11px; font-weight: 500; color: var(--muted);
 }
 .ld-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--c) 24%, transparent); }
 .ld-btn:disabled { opacity: 0.35; cursor: default; }
+.ld-time { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.lattice-detail.proving .ld-time { color: var(--c); }
+.ld-bar { height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.06); overflow: hidden; display: none; }
+.lattice-detail.proving .ld-bar { display: block; }
+.ld-bar-fill { height: 100%; background: var(--c); transform-origin: left; transform: scaleX(0); box-shadow: 0 0 8px var(--c); }

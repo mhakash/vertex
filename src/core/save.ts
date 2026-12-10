@@ -58,5 +58,6 @@ function merge(data: Partial<GameState>): GameState {
     slots: data.slots?.length ? data.slots : base.slots,
     skills: { ...data.skills },
     skillRev: 0,
+    research: data.research ?? null,
   };
 }

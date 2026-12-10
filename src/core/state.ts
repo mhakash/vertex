@@ -11,6 +11,14 @@ export interface BuildJob {
   paidShapes: Partial<ShapeCounts>;
 }
 
+/** A Lattice rank being proven (costs already paid). */
+export interface ResearchJob {
+  node: string;
+  elapsed: number;
+  duration: number;
+  paid: { energy: number; insight: number; shapes: Partial<ShapeCounts> };
+}
+
 export interface SlotState {
   job: BuildJob | null;
   repeat: boolean;
@@ -26,6 +34,8 @@ export interface GameState {
   skills: Record<string, number>;
   /** Bumped whenever skills change (modifier cache key). */
   skillRev: number;
+  /** The Lattice rank being proven right now (one at a time). */
+  research: ResearchJob | null;
   pulseLevel: number;
   tempoLevel: number;
   slots: SlotState[];
@@ -58,6 +68,7 @@ export function createInitialState(): GameState {
     shapes: { ...zeroShapes(), ...RULES.start.shapes },
     skills: {},
     skillRev: 0,
+    research: null,
     pulseLevel: 0,
     tempoLevel: 0,
     slots: [], // filled to the slot count by Game

@@ -8,7 +8,10 @@ export type GameEvents = {
   buildComplete: { shape: ShapeId; slot: number };
   buildCancel: { slot: number };
   sell: { shape: ShapeId; amount: number; gain: number };
+  /** A Lattice rank finished proving. */
   skill: { id: string; rank: number };
+  researchStart: { id: string; duration: number };
+  researchCancel: { id: string };
   pulse: { level: number };
   tempo: { level: number };
   reveal: { key: string; message?: string };

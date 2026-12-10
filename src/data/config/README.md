@@ -32,6 +32,8 @@ Under `npm run dev`, Vite reloads the page when a file is saved.
 | `pulse.dotsPerLevel` | Dots/s per Pulse level |
 | `tempo.baseCost`, `tempo.growth` | Tempo level cost = `baseCost × growth^level` (Energy) |
 | `tempo.speedPerLevel` | build speed = `1 + level × speedPerLevel` |
+| `research.baseSeconds`, `research.perRing` | time to prove rank 1 of a node = `baseSeconds + perRing × (ring − 1)` (unless the node sets `time`) |
+| `research.rankGrowth`, `research.maxSeconds` | each further rank takes ×`rankGrowth` longer, capped at `maxSeconds` |
 | `floors.energyCostMultiplier` | shape Energy-cost discounts can't go below this (0.4 = at most −60%) |
 | `floors.skillCostMultiplier` | Lattice cost discounts can't go below this |
 
@@ -70,6 +72,7 @@ Balance notes:
 | `branch`, `ring`, `lane` | position: radius = `ring × ringSpacing`, sideways = `lane × laneSpacing` |
 | `requires` | node ids that need at least one rank first |
 | `maxRank` | number of ranks (`0` = endless) |
+| `time` | optional: seconds to prove rank 1, instead of the ring-based default (discovery nodes use this) |
 | `effects` | per-rank effects (they add up across ranks and nodes), see below |
 | `cost` | `{"energy": [base, growth], "insight": [...], "shapes": {"cube": [...]}}`; rank r costs `base × growth^r` |
 | `revealKey` | optional: the node is hidden until this reveal key is set |

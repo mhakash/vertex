@@ -24,7 +24,7 @@ move it to `CHANGELOG.md`.
 - Mobile layout: the stage, Lattice and menu work on narrow screens, but haven't been designed for touch.
 
 ## Tech debt / polish
-- Lattice: no pinch-zoom on touch devices; no "center on available nodes" button after the first fit.
+- Lattice: no pinch-zoom on touch devices. (Space recenters with a keyboard; touch has no recenter yet.)
 - Stage: the glow filter is applied to whole layers. Watch performance with many instances on low-end devices.
 - Number formatting is fine up to ~1e36, then switches to exponent notation. Consider `break_infinity.js` if numbers grow beyond that.
 - Platform targets: PWA manifest + offline cache → Tauri (desktop) → Capacitor (mobile).

@@ -72,11 +72,19 @@ Energy cost = `Base E × Growth^owned` (× Lattice cost reductions). Ingredient 
 | **Tempo** | +10% build speed | 500 × 2.6^level |
 
 ## 7. The Lattice (skill tree)
-A full-screen radial tree that grows out from the Origin (✳ Lattice button or the **L** key). Drag to pan,
-scroll to zoom, click a node for details and to buy.
+A full-screen radial tree that grows out from the Origin (✳ Lattice button or the **L** key).
+- **Move:** drag (mouse or touch), or WASD / arrow keys (smooth). The wheel (or +/−) zooms toward the cursor; **Space** recenters.
+  *Screen-edge panning with no mouse drag was tried and rejected by the owner: keep drag.*
+- Selecting a node opens its **detail card right beside the node** (right, else left; above/below on phones). The card follows
+  the node as the camera moves, and the camera nudges itself if the card wouldn't fit. **Esc** closes the card, then the Lattice.
 
 - **53 nodes** in 7 branches; most have **5 ranks**; **6 endless nodes (∞)** sit at the outer edge as long-term sinks. That's 170 finite ranks in total.
 - **Costs** per rank = `base × growth^rank` for each component: **Energy + Insight + Shapes** (consumed).
+- **Proving takes time**, one rank at a time, like a build: costs are paid up front (Cancel refunds everything).
+  Default `3s + 4s × (ring − 1)`, ×1.15 per rank owned, max 120s; discovery nodes are set individually (Closure 6s … Perfection 120s).
+  While proving, the node's ring fills, a dashed scaffold turns, its shape's outline draws itself, energy flows in along
+  its edges and a countdown shows above it; on completion it ripples out. The ✳ Lattice button shows the countdown and a
+  progress bar, so research is visible with the Lattice closed. *Why: the owner wanted upgrades to feel "constructed", like shapes.*
 - **Fog of war:** nodes you've bought and nodes you can buy are shown; nodes one step further appear as "?"; the rest are hidden. A node that mentions a shape you haven't discovered yet (icon, cost or bonus) stays hidden, so the Lattice never spoils a shape.
 - **Stacking:** bonuses of the same kind add up; different kinds multiply (shape × group × all × synergy).
 
@@ -125,20 +133,21 @@ A bot that plays efficiently and actively. A human is probably ~1.5–2× slower
 | Shape | Sensed | Discovered | First built |
 |---|---|---|---|
 | Line | 3s | — | 5s |
-| Triangle | 31s | 1m | 1m17s |
-| Square | 2m54s | 5m35s | 6m23s |
-| Pentagon | 7m36s | 13m | 18m43s |
-| Hexagon | 20m | 26m46s | 27m |
-| Tetrahedron | 28m | 34m | 35m |
-| Cube | 38m | 47m | 49m |
-| Octahedron | 49m | 52m | 54m |
-| Icosahedron | 59m | 1h09m | 1h11m |
-| Dodecahedron | 1h11m | 1h28m | 1h30m |
-| Circle | 1h30m | 1h37m | 1h42m |
-| **Sphere (end)** | 35m | 1h53m | **~2h06m** |
+| Triangle | 31s | 1m08s | 1m18s |
+| Square | 2m46s | 5m49s | 6m26s |
+| Pentagon | 8m13s | 14m | 19m29s |
+| Hexagon | 20m | 26m47s | 27m |
+| Tetrahedron | 27m | 33m | 34m |
+| Cube | 37m | 47m | 47m |
+| Octahedron | 47m | 52m | 52m |
+| Icosahedron | 58m | 1h09m | 1h10m |
+| Dodecahedron | 1h10m | 1h29m | 1h30m |
+| Circle | 1h30m | 1h34m | 1h35m |
+| **Sphere (end)** | 34m | 1h53m | **~1h54m** |
 
 - Each shape spends a few minutes (up to ~17) as an "Unknown form" before it's discovered.
-- About 186 Lattice ranks bought by the Sphere, with a new node every ~2–5 minutes.
+- About 174 Lattice ranks proven by the Sphere; the research queue is busy ~43% of the time (timed research makes the bot
+  spend less on the Lattice and more on building, so the Sphere comes slightly sooner than without timers).
 - Energy is scarce: on average only ~15s of income is banked.
 - Watch item: the early game (first 10–25 min) may feel slow for new players. See ROADMAP.
 - Watch item: with Euclid's Postulates maxed, 3 Lines out-produce 1 Triangle, so a player has no Energy reason to build

@@ -25,6 +25,12 @@
     "growth": 2.6,
     "speedPerLevel": 0.1
   },
+  "research": {
+    "baseSeconds": 3,
+    "perRing": 4,
+    "rankGrowth": 1.15,
+    "maxSeconds": 120
+  },
   "floors": {
     "energyCostMultiplier": 0.4,
     "skillCostMultiplier": 0.5

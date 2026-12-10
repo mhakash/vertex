@@ -24,6 +24,7 @@ game.events.on('buildStart', (e) => !e.auto && synth.buildStart(SHAPES[e.shape].
 game.events.on('buildComplete', (e) => synth.buildComplete(SHAPES[e.shape].tier));
 game.events.on('sell', () => synth.sell());
 game.events.on('skill', () => synth.skill());
+game.events.on('researchStart', () => synth.buildStart(2));
 game.events.on('pulse', () => synth.buildStart(0));
 game.events.on('tempo', () => synth.buildStart(3));
 game.events.on('reveal', (e) => e.message && synth.reveal());

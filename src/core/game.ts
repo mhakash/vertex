@@ -4,7 +4,7 @@ import * as sk from './skills';
 import { REVEALS } from '../data/reveals';
 import * as eco from './economy';
 import { Emitter, type GameEvents } from './events';
-import type { BuildJob, GameState, ShapeCounts } from './state';
+import type { BuildJob, GameState, ResearchJob, ShapeCounts } from './state';
 
 export interface DevFlags {
   speed: number;
@@ -127,24 +127,52 @@ export class Game {
     this.checkReveals();
   }
 
-  /** Buy the next rank of a Lattice node. */
+  /** Start proving the next rank of a Lattice node: costs are paid now, the rank arrives when the timer ends. */
   buySkill(id: string): boolean {
     const s = this.state;
     const node = SKILL_MAP[id];
     if (!node || !sk.canBuySkill(s, node)) {
-      this.events.emit('fail', { reason: 'Cannot prove this yet' });
+      this.events.emit('fail', { reason: s.research ? 'Already proving something' : 'Cannot prove this yet' });
       return false;
     }
     const c = sk.skillCost(s, node);
     s.energy -= c.energy;
     s.insight -= c.insight;
     for (const [k, v] of Object.entries(c.shapes) as [ShapeId, number][]) s.shapes[k] -= v;
+    const duration = this.dev.instantBuild ? TICK : sk.researchTime(s, node);
+    s.research = { node: id, elapsed: 0, duration, paid: c };
+    this.events.emit('researchStart', { id, duration });
+    return true;
+  }
+
+  /** Stop proving and get everything back. */
+  cancelResearch(): void {
+    const s = this.state;
+    const r = s.research;
+    if (!r) return;
+    s.energy += r.paid.energy;
+    s.insight += r.paid.insight;
+    for (const [k, v] of Object.entries(r.paid.shapes) as [ShapeId, number][]) s.shapes[k] += v;
+    s.research = null;
+    this.events.emit('researchCancel', { id: r.node });
+  }
+
+  /** Smooth 0..1 research progress for rendering (interpolates between logic ticks). */
+  researchProgress(r: ResearchJob): number {
+    return Math.min(1, Math.max(0, (r.elapsed + this.lag) / r.duration));
+  }
+
+  private finishResearch(): void {
+    const s = this.state;
+    const id = s.research!.node;
+    s.research = null;
+    const node = SKILL_MAP[id];
+    if (!node || sk.isMaxed(s, node)) return; // e.g. dev "Max Lattice" got there first
     s.skills[id] = (s.skills[id] ?? 0) + 1;
     s.skillRev++;
     s.stats.skillsBought++;
     this.normalizeSlots();
     this.events.emit('skill', { id, rank: s.skills[id] });
-    return true;
   }
 
   buyPulse(): boolean {
@@ -196,6 +224,11 @@ export class Game {
       s.stats.built.dot += pulse * dt;
     }
 
+    if (s.research) {
+      s.research.elapsed += dt;
+      if (s.research.elapsed >= s.research.duration) this.finishResearch();
+    }
+
     s.slots.forEach((slot, i) => {
       const job = slot.job;
       if (job) {
@@ -231,6 +264,7 @@ export class Game {
   /** Dev: finish all running builds on the next tick. */
   completeBuilds(): void {
     for (const slot of this.state.slots) if (slot.job) slot.job.elapsed = slot.job.duration;
+    if (this.state.research) this.state.research.elapsed = this.state.research.duration;
   }
 
   /** Dev: reveal every feature and discover every shape. */

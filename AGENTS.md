@@ -135,6 +135,8 @@ scripts/
 - Position: polar, `radius = ring × 130`, `angle = branchAngle + lane × 100 / radius`. Check new nodes visually for overlap (`npm run smoke` → `05-lattice-full.png`).
 - **Effects are declarative.** To add a new effect kind: extend the `Effect` union and `EFFECT_KINDS`/`parseEffect()` in `data/skills.ts` → `apply()` in `core/skills.ts` → `describeEffect()` → consume it in `economy.ts`.
 - `mods(s)` is cached per state object and keyed on `s.skillRev`. **Any code that changes `s.skills` must do `s.skillRev++`** (dev tools do this).
+- View (`ui/lattice.ts`): the camera eases `view` toward `target` in its own rAF loop while open (`frame()`); WASD/arrow keys move `target` (tuned by `CAM`); dragging (any pointer) sets both. The owner rejected edge-panning and mouse-without-drag, so don't bring them back. The detail card is placed beside the selected node every frame (`placeCard()`); don't give it CSS `transform` animations, the inline transform positions it.
+- **Timed research**: `buySkill()` pays and starts `state.research` (one at a time); `update()` advances it and `finishResearch()` adds the rank, bumps `skillRev` and emits `skill`. So `skill` means *completed*; `researchStart`/`researchCancel` mark the rest. `canBuySkill` is false while anything is being proven. Durations: `sk.researchTime()` (economy.json `research`, node `time`). Dev "Finish builds" and instant builds also apply to research. The Lattice animates it in `animateResearch()`; the top-bar button in `UI.frame()`.
 - Visibility: `open` (prerequisites met), `unknown` (shown as "?", one step away), `hidden`. `revealKey` hides a node until a reveal key is set.
 
 ### Stage (`render/stage.ts`)
