@@ -1,7 +1,8 @@
 /**
  * Pure skill-tree logic: aggregated modifiers, costs, availability.
  */
-import { SKILLS, SKILL_MAP, type Effect, type ProdTarget, type SkillNode } from '../data/skills';
+import { DISCOVERED_BY, SKILLS, SKILL_MAP, discoveryOf, type Effect, type ProdTarget, type SkillNode } from '../data/skills';
+import { RULES } from '../data/rules';
 import { SHAPES, type ShapeId } from '../data/shapes';
 import type { GameState, ShapeCounts } from './state';
 
@@ -80,6 +81,8 @@ function apply(m: Mods, e: Effect, ranks: number): void {
     case 'unlock':
       if (e.feature === 'repeat' && ranks > 0) m.repeat = true;
       break;
+    case 'discover':
+      break; // read directly via isKnown()
   }
 }
 
@@ -105,6 +108,27 @@ export const rankOf = (s: GameState, id: string) => s.skills[id] ?? 0;
 export const isMaxed = (s: GameState, n: SkillNode) => n.maxRank > 0 && rankOf(s, n.id) >= n.maxRank;
 export const prereqsMet = (s: GameState, n: SkillNode) => n.requires.every((r) => rankOf(s, r) > 0);
 
+/** A shape is known once its discovery node is proven (shapes without one are known from the start). */
+export function isKnown(s: GameState, id: ShapeId): boolean {
+  const node = DISCOVERED_BY[id];
+  return !node || rankOf(s, node) > 0;
+}
+
+/** Shapes a node shows (icon, costs, targets): it stays hidden until they're all known, so it can't spoil them. */
+const mentionCache = new Map<string, ShapeId[]>();
+function mentions(n: SkillNode): ShapeId[] {
+  let m = mentionCache.get(n.id);
+  if (m) return m;
+  const set = new Set<ShapeId>();
+  if (n.icon in SHAPES) set.add(n.icon as ShapeId);
+  for (const k of Object.keys(n.cost.shapes ?? {})) set.add(k as ShapeId);
+  for (const e of n.effects) if (e.kind === 'prod' && e.target in SHAPES) set.add(e.target as ShapeId);
+  set.delete(discoveryOf(n) as ShapeId); // a discovery node is about its (still unknown) shape
+  m = [...set];
+  mentionCache.set(n.id, m);
+  return m;
+}
+
 /**
  * Visibility ("fog of war"):
  *  - 'open'    : prerequisites met → fully shown
@@ -115,6 +139,7 @@ export type Visibility = 'open' | 'unknown' | 'hidden';
 
 export function visibility(s: GameState, n: SkillNode): Visibility {
   if (n.revealKey && !s.revealed[n.revealKey]) return 'hidden';
+  if (!mentions(n).every((id) => isKnown(s, id))) return 'hidden';
   if (prereqsMet(s, n)) return 'open';
   const near = n.requires.some((r) => {
     const p = SKILL_MAP[r];
@@ -134,7 +159,7 @@ export interface Cost {
 /** Cost of the NEXT rank. */
 export function skillCost(s: GameState, n: SkillNode): Cost {
   const r = rankOf(s, n.id);
-  const disc = Math.max(0.5, 1 - mods(s).skillCost);
+  const disc = Math.max(RULES.floors.skillCostMultiplier, 1 - mods(s).skillCost);
   const curve = (c?: [number, number]) => (c ? c[0] * Math.pow(c[1], r) : 0);
   const shapes: Partial<ShapeCounts> = {};
   for (const [k, c] of Object.entries(n.cost.shapes ?? {}) as [ShapeId, [number, number]][]) {
@@ -172,8 +197,8 @@ function targetName(t: ProdTarget): string {
   return SHAPES[t].plural;
 }
 
-/** Human-readable effect at a given number of ranks. */
-export function describeEffect(e: Effect, ranks: number): string {
+/** Human-readable effect at a given number of ranks (pass the state to name discovered shapes). */
+export function describeEffect(e: Effect, ranks: number, s?: GameState): string {
   switch (e.kind) {
     case 'prod':
       return `${targetName(e.target)} +${pct(e.pct * ranks)} Energy`;
@@ -203,5 +228,7 @@ export function describeEffect(e: Effect, ranks: number): string {
       return `Lattice costs −${pct(e.pct * ranks)}`;
     case 'unlock':
       return 'Build slots can repeat their last build (⟲)';
+    case 'discover':
+      return s && isKnown(s, e.shape) ? `Discovered: ${SHAPES[e.shape].name}` : 'Reveals an unknown form';
   }
 }

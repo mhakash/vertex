@@ -2,7 +2,7 @@
  * The Lattice — skill tree view (full-screen overlay).
  * Radial SVG tree; drag to pan, wheel to zoom, click a node for details.
  */
-import { BRANCHES, SKILLS, SKILL_MAP, type SkillNode } from '../data/skills';
+import { BRANCHES, LATTICE_LAYOUT, MAX_RING, SKILLS, SKILL_MAP, discoveryOf, type SkillNode } from '../data/skills';
 import { SHAPES, SHAPE_IDS, type ShapeId } from '../data/shapes';
 import * as sk from '../core/skills';
 import { fmt, fmtInt } from '../core/format';
@@ -10,8 +10,8 @@ import type { Game } from '../core/game';
 import { drawShape, iconSvg, svg } from '../render/geometry';
 import { h, setText } from './dom';
 
-const RING = 130; // px between rings
-const LANE = 100; // arc px per lane unit
+const RING = LATTICE_LAYOUT.ringSpacing; // px between rings
+const LANE = LATTICE_LAYOUT.laneSpacing; // arc px per lane unit
 const TAU = Math.PI * 2;
 
 interface NodeView {
@@ -21,6 +21,8 @@ interface NodeView {
   level: SVGTextElement;
   label: SVGTextElement;
   icon: SVGGElement;
+  /** Discovery nodes: a "?" shown in place of the icon until the shape is discovered. */
+  mystery: SVGTextElement | null;
   unknown: SVGTextElement;
   edges: SVGLineElement[];
   x: number;
@@ -34,6 +36,12 @@ function nodePos(n: SkillNode): { x: number; y: number } {
 }
 
 const isShape = (icon: string): icon is ShapeId => (SHAPE_IDS as string[]).includes(icon);
+
+/** A discovery node is named after its shape once proven (before that, only its riddle-like name shows). */
+function nodeName(n: SkillNode, rank: number): string {
+  const shape = discoveryOf(n);
+  return shape && rank > 0 ? SHAPES[shape].name : n.name;
+}
 
 export class Lattice {
   readonly el: HTMLElement;
@@ -108,19 +116,26 @@ export class Lattice {
     else this.open();
   }
 
+  /** Open the Lattice with a node selected (e.g. from an "Unknown form" row). */
+  focus(id: string): void {
+    if (!this.game.state.revealed.lattice) return;
+    this.open();
+    if (this.views.get(id)?.g.classList.contains('open')) this.select(id);
+  }
+
   // ───────────────────────── build ─────────────────────────
 
   private buildTree(): void {
     // Ring guides
     const guides = svg('g', { class: 'lat-guides' }, this.viewport);
-    for (let r = 1; r <= 5; r++) svg('circle', { r: r * RING, class: 'lat-ring' }, guides);
+    for (let r = 1; r <= MAX_RING; r++) svg('circle', { r: r * RING, class: 'lat-ring' }, guides);
 
     // Branch labels
     for (const b of Object.values(BRANCHES)) {
       const a = (b.angle * Math.PI) / 180;
       const t = svg(
         'text',
-        { x: Math.cos(a) * RING * 5.85, y: Math.sin(a) * RING * 5.85, class: 'lat-branch', fill: b.color, 'text-anchor': 'middle' },
+        { x: Math.cos(a) * RING * (MAX_RING + 0.85), y: Math.sin(a) * RING * (MAX_RING + 0.85), class: 'lat-branch', fill: b.color, 'text-anchor': 'middle' },
         guides,
       );
       t.textContent = b.name.toUpperCase();
@@ -147,6 +162,11 @@ export class Lattice {
         const t = svg('text', { class: 'lat-glyph', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, icon);
         t.textContent = n.icon;
       }
+      let mystery: SVGTextElement | null = null;
+      if (discoveryOf(n)) {
+        mystery = svg('text', { class: 'lat-glyph lat-mystery', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, g);
+        mystery.textContent = '?';
+      }
       const unknown = svg('text', { class: 'lat-unknown', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, g);
       unknown.textContent = '?';
 
@@ -167,7 +187,7 @@ export class Lattice {
         edges.push(svg('line', { x1: p.x, y1: p.y, x2: x, y2: y, class: 'lat-edge' }, edgeLayer));
         edges[edges.length - 1].style.setProperty('--c', color);
       }
-      this.views.set(n.id, { node: n, g, pips, level, label, icon, unknown, edges, x, y });
+      this.views.set(n.id, { node: n, g, pips, level, label, icon, mystery, unknown, edges, x, y });
     }
   }
 
@@ -302,7 +322,12 @@ export class Lattice {
       g.classList.toggle('affordable', sk.canBuySkill(s, n));
       v.pips.forEach((p, i) => p.classList.toggle('on', i < rank));
       setText(v.level, n.maxRank === 0 && rank > 0 ? `∞ ${rank}` : '');
-      setText(v.label, vis === 'unknown' ? '?' : n.name);
+      setText(v.label, vis === 'unknown' ? '?' : nodeName(n, rank));
+      if (v.mystery) {
+        // Until it's discovered, a discovery node hides its shape.
+        v.icon.style.display = rank > 0 ? '' : 'none';
+        v.mystery.style.display = rank > 0 || vis === 'unknown' ? 'none' : '';
+      }
       const parentOwned = n.requires.length === 0 || n.requires.every((r) => sk.rankOf(s, r) > 0);
       for (const e of v.edges) {
         e.classList.toggle('hidden', vis === 'hidden');
@@ -325,15 +350,20 @@ export class Lattice {
     const branch = BRANCHES[n.branch];
     d.root.style.setProperty('--c', branch.color);
 
-    if (d.icon.dataset.id !== id) {
-      d.icon.dataset.id = id;
-      d.icon.replaceChildren(isShape(n.icon) ? iconSvg(n.icon, 34) : h('span', { class: 'ld-glyph', text: n.icon }));
+    const hideIcon = !!discoveryOf(n) && rank === 0;
+    const iconKey = `${id}|${hideIcon}`;
+    if (d.icon.dataset.id !== iconKey) {
+      d.icon.dataset.id = iconKey;
+      d.icon.replaceChildren(
+        hideIcon ? h('span', { class: 'ld-glyph', text: '?' })
+        : isShape(n.icon) ? iconSvg(n.icon, 34) : h('span', { class: 'ld-glyph', text: n.icon }),
+      );
     }
-    setText(d.name, n.name);
+    setText(d.name, nodeName(n, rank));
     setText(d.meta, `${branch.name} · ${n.maxRank === 0 ? `Rank ${rank} · endless` : `Rank ${rank} / ${n.maxRank}`}`);
     setText(d.flavor, `“${n.flavor}”`);
-    setText(d.now, rank > 0 ? n.effects.map((e) => sk.describeEffect(e, rank)).join(' · ') : 'Not yet proven');
-    setText(d.next, maxed ? 'Mastered' : `Next: ${n.effects.map((e) => sk.describeEffect(e, rank + 1)).join(' · ')}`);
+    setText(d.now, rank > 0 ? n.effects.map((e) => sk.describeEffect(e, rank, s)).join(' · ') : 'Not yet proven');
+    setText(d.next, maxed ? 'Mastered' : `Next: ${n.effects.map((e) => sk.describeEffect(e, rank + 1, s)).join(' · ')}`);
 
     // Cost lines (rebuild only when the numbers change)
     const c = sk.skillCost(s, n);

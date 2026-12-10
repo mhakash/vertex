@@ -6,7 +6,7 @@ move it to `CHANGELOG.md`.
 ## Next up (suggested)
 1. **Commissions (orders):** timed requests, e.g. "deliver 4 Hexagons + 2 Cubes within 10 min", that reward Insight or rare bonuses. They fit the management-sim theme, give an Insight source besides selling, and set short-term goals.
 2. **Shape milestones:** owning 10/25/50/100 of a shape gives a permanent small bonus and a visual change on the stage. There's always a next small target.
-3. **Early-game pacing pass:** the sim shows Square at ~5m and Hexagon at ~25m (bot). For new players the first 10 minutes may be too slow. Consider cheaper early Lattice nodes or Square/Pentagon costs, then confirm with `npm run sim`.
+3. **Early-game pacing check:** the owner wants reveals *slower and more gradual* (discovery added; Square at ~6m, Hexagon at ~27m for the bot). Playtest whether the "Unknown form" waits feel like anticipation or like a wall. Tune in `config/reveals.json` (thresholds) and the `forms` costs in `config/skills.json`.
 
 ## Ideas for longevity (not started)
 - **Resonance events:** a glowing shape occasionally drifts across the stage; tapping it gives a temporary boost. Rewards attention.
@@ -20,7 +20,7 @@ move it to `CHANGELOG.md`.
 ## Open questions
 - Should higher shapes also *generate* lower shapes (e.g. Triangle → Lines/s)? Not tested yet.
 - What, exactly, is the end after the Sphere? Currently the game continues with endless Lattice nodes.
-- How many Lattice nodes should show at once? (A full tree has 42 nodes; fog of war keeps it manageable.)
+- How many Lattice nodes should show at once? (A full tree has 53 nodes; fog of war keeps it manageable.)
 - Mobile layout: the stage, Lattice and menu work on narrow screens, but haven't been designed for touch.
 
 ## Tech debt / polish

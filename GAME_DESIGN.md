@@ -4,7 +4,7 @@
 
 This document describes the game **as it is now**. Future plans are in `ROADMAP.md`;
 history and reasons for changes are in `CHANGELOG.md`. Numbers here are copied from
-`src/data/`. If you change the data, update the tables.
+`src/data/config/*.json`. If you change the data, update the tables.
 
 ---
 
@@ -75,10 +75,15 @@ Energy cost = `Base E × Growth^owned` (× Lattice cost reductions). Ingredient 
 A full-screen radial tree that grows out from the Origin (✳ Lattice button or the **L** key). Drag to pan,
 scroll to zoom, click a node for details and to buy.
 
-- **42 nodes** in 6 branches; most have **5 ranks**; **6 endless nodes (∞)** sit at the outer edge as long-term sinks. That's 159 finite ranks in total.
+- **53 nodes** in 7 branches; most have **5 ranks**; **6 endless nodes (∞)** sit at the outer edge as long-term sinks. That's 170 finite ranks in total.
 - **Costs** per rank = `base × growth^rank` for each component: **Energy + Insight + Shapes** (consumed).
-- **Fog of war:** nodes you've bought and nodes you can buy are shown; nodes one step further appear as "?"; the rest are hidden. Some branches stay hidden until their shape or feature is discovered.
+- **Fog of war:** nodes you've bought and nodes you can buy are shown; nodes one step further appear as "?"; the rest are hidden. A node that mentions a shape you haven't discovered yet (icon, cost or bonus) stays hidden, so the Lattice never spoils a shape.
 - **Stacking:** bonuses of the same kind add up; different kinds multiply (shape × group × all × synergy).
+
+**Forms** (right) — *discovery*: one node per shape after the Line, winding outward in tier order:
+Closure (Triangle) → Right Angle (Square) → Five-fold (Pentagon) → Six Around One (Hexagon) → Depth (Tetrahedron) →
+Volume (Cube) → Mirror (Octahedron) → Crowded Corners (Icosahedron) → Quintessence (Dodecahedron) → Endless Sides (Circle) →
+Perfection (Sphere). Each has 1 rank. It shows a "?" and a riddle-like name until proven; then it takes the shape's name and icon.
 
 **Construction** (top): Automaton (repeat) · Compass & Straightedge, Triangulation, Calculus (+8/8/10% build speed per rank) ·
 Parallel Postulate, Tessellation, Symmetry Group, Platonic Ideal (+1 slot each) · Clockwork ∞ (+4% speed)
@@ -98,29 +103,46 @@ costs) · Axiomatic Method (−5% Lattice costs) · Proof by Induction (+3 ◇/m
 **Origin** (upper left): Point Density (+1 Dot per spark, 4 ranks) · Rhythm, Fibonacci (+20/30% Pulse) · Resonance
 (+50% tap Energy) · Static Charge (+1% income per spark) · Harmonic Series (+100% tap, +1% spark) · Zeno's Paradox ∞ (+10% Pulse)
 
-## 8. Gradual reveal (order)
-Spark only → Dots list → Energy → Line + Constructor ("the Constructor awakens") → Lattice button → Pulse →
-Triangle → selling + Insight → Square → Tempo → Pentagon → Hexagon → Tetrahedron (+ the Sphere goal) → … → Circle → Sphere.
-Rules live in `src/data/reveals.ts`.
+## 8. Gradual reveal and discovery
+Every shape after the Line goes through three stages:
+1. **Hidden.**
+2. **Sensed:** once you've built enough of the previous tier, a dashed **"Unknown form"** row appears in the build menu
+   (clicking it opens the Lattice at the right node), and its discovery node appears in the **Forms** branch.
+3. **Discovered:** prove the node (Energy, later Insight, and shapes) → the shape gets its name and icon and becomes buildable.
+
+*Why: the owner felt reveals came too fast; making each form a mystery you have to work for keeps discovery meaningful.*
+
+Order and thresholds (lifetime builds): Line at **10 Dots** (free, no discovery) → Lattice at 3 Lines → Pulse at 5 Lines →
+Triangle sensed at 8 Lines → selling at 3 Triangles → Square at 6 Triangles → Tempo at 2 Squares → Pentagon at 4 Squares →
+Hexagon at 2 Pentagons + 30 Triangles → Tetrahedron at 2 Hexagons (and the **Sphere** is sensed as the far goal) →
+Cube at 2 Tetrahedra + 20 Squares → Octahedron at 1 Cube → Icosahedron at 2 Octahedra →
+Dodecahedron at 1 Icosahedron + 15 Pentagons → Circle at 1 Dodecahedron.
+Rules live in `src/data/config/reveals.json`; discovery costs in `src/data/config/skills.json` (branch `forms`).
 
 ## 9. Pacing (from `npm run sim`)
 A bot that plays efficiently and actively. A human is probably ~1.5–2× slower.
 
-| Milestone | Bot time |
-|---|---|
-| Triangle | ~1m |
-| Square | ~5m |
-| Pentagon | ~13m |
-| Hexagon | ~25m |
-| Cube | ~45m |
-| Icosahedron | ~1h10m |
-| Dodecahedron | ~1h28m |
-| Circle | ~1h37m |
-| **Sphere (end)** | **~2h** |
+| Shape | Sensed | Discovered | First built |
+|---|---|---|---|
+| Line | 3s | — | 5s |
+| Triangle | 31s | 1m | 1m17s |
+| Square | 2m54s | 5m35s | 6m23s |
+| Pentagon | 7m36s | 13m | 18m43s |
+| Hexagon | 20m | 26m46s | 27m |
+| Tetrahedron | 28m | 34m | 35m |
+| Cube | 38m | 47m | 49m |
+| Octahedron | 49m | 52m | 54m |
+| Icosahedron | 59m | 1h09m | 1h11m |
+| Dodecahedron | 1h11m | 1h28m | 1h30m |
+| Circle | 1h30m | 1h37m | 1h42m |
+| **Sphere (end)** | 35m | 1h53m | **~2h06m** |
 
-- About 175 Lattice ranks bought by the Sphere, with a new node every ~2–5 minutes.
-- Energy is scarce: on average only ~14s of income is banked.
+- Each shape spends a few minutes (up to ~17) as an "Unknown form" before it's discovered.
+- About 186 Lattice ranks bought by the Sphere, with a new node every ~2–5 minutes.
+- Energy is scarce: on average only ~15s of income is banked.
 - Watch item: the early game (first 10–25 min) may feel slow for new players. See ROADMAP.
+- Watch item: with Euclid's Postulates maxed, 3 Lines out-produce 1 Triangle, so a player has no Energy reason to build
+  more Triangles until the Square is sensed. The reveal thresholds are what push it. The sim bot "explores" toward the next reveal.
 
 ## 10. Presentation
 - **Layout:** top bar (resources, Lattice button, sound toggles, DEV) · left: inventory (counts, E/s, sell buttons) · center: stage · right: Constructor slots + build menu (compact rows grouped Generators / Plane / Solids / Limits).

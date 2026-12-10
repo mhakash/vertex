@@ -1,16 +1,17 @@
 /**
- * Pure formulas. Everything balance-related lives here or in /data.
+ * Pure formulas. All balance numbers come from /data (JSON in data/config).
  * Skill-tree bonuses come in through `mods(s)` (see core/skills.ts).
  */
-import { PULSE, SHAPES, SHAPE_IDS, SOLIDS, TEMPO, type ShapeId } from '../data/shapes';
-import { mods } from './skills';
+import { RULES } from '../data/rules';
+import { SHAPES, SHAPE_IDS, SOLIDS, type ShapeId } from '../data/shapes';
+import { isKnown, mods } from './skills';
 import type { GameState } from './state';
 
 export function energyCostMultiplier(s: GameState, id: ShapeId): number {
   const m = mods(s);
   let red = m.energyCost.all;
   if (SHAPES[id].group === 'plane') red += m.energyCost.plane;
-  return Math.max(0.4, 1 - red);
+  return Math.max(RULES.floors.energyCostMultiplier, 1 - red);
 }
 
 export function energyCost(s: GameState, id: ShapeId): number {
@@ -23,6 +24,7 @@ export function recipeEntries(id: ShapeId): [ShapeId, number][] {
 }
 
 export function canAfford(s: GameState, id: ShapeId): boolean {
+  if (!isKnown(s, id)) return false;
   if (s.energy < energyCost(s, id)) return false;
   return recipeEntries(id).every(([k, n]) => s.shapes[k] >= n);
 }
@@ -70,7 +72,7 @@ export function buildTime(s: GameState, id: ShapeId): number {
 }
 
 export function slotCount(s: GameState): number {
-  return 1 + mods(s).slots;
+  return RULES.slots.base + mods(s).slots;
 }
 
 export function canRepeat(s: GameState): boolean {
@@ -79,33 +81,33 @@ export function canRepeat(s: GameState): boolean {
 
 /** Construction speed multiplier from Tempo levels. */
 export function tempoSpeed(s: GameState, level = s.tempoLevel): number {
-  return 1 + level * TEMPO.speedPerLevel;
+  return 1 + level * RULES.tempo.speedPerLevel;
 }
 
 export function tempoCost(s: GameState): number {
-  return TEMPO.baseCost * Math.pow(TEMPO.growth, s.tempoLevel);
+  return RULES.tempo.baseCost * Math.pow(RULES.tempo.growth, s.tempoLevel);
 }
 
 export function sparkAmount(s: GameState): number {
-  return 1 + mods(s).sparkDots;
+  return RULES.spark.dots + mods(s).sparkDots;
 }
 
 /** Each spark also releases a little Energy (stays relevant: % of income). */
 export function sparkEnergy(s: GameState): number {
-  return 1 + energyPerSecond(s) * (0.02 + mods(s).sparkEnergy);
+  return RULES.spark.energy + energyPerSecond(s) * (RULES.spark.incomeShare + mods(s).sparkEnergy);
 }
 
 export function tapGain(s: GameState, id: ShapeId): number {
-  const base = id === 'dot' ? 0.5 : unitProduction(s, id);
+  const base = id === 'dot' ? RULES.tap.dotEnergy : unitProduction(s, id);
   return base * (1 + mods(s).tap);
 }
 
 export function pulseRate(s: GameState, level = s.pulseLevel): number {
-  return level * PULSE.dotsPerLevel * (1 + mods(s).pulse);
+  return level * RULES.pulse.dotsPerLevel * (1 + mods(s).pulse);
 }
 
 export function pulseCost(s: GameState): number {
-  return PULSE.baseCost * Math.pow(PULSE.growth, s.pulseLevel);
+  return RULES.pulse.baseCost * Math.pow(RULES.pulse.growth, s.pulseLevel);
 }
 
 export function sellValue(s: GameState, id: ShapeId): number {

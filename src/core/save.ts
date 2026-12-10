@@ -4,8 +4,8 @@ import { createInitialState, type GameState } from './state';
  * Bump the key when the save format changes incompatibly (we're pre-release:
  * old saves are simply discarded, no migrations).
  */
-const KEY = 'vertex.save.v3';
-const OLD_KEYS = ['vertex.save.v1'];
+const KEY = 'vertex.save.v4';
+const OLD_KEYS = ['vertex.save.v1', 'vertex.save.v3'];
 
 export function saveState(s: GameState): void {
   try {

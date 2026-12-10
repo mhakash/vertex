@@ -3,6 +3,20 @@
 Newest first. Each entry records **what** changed and **why** (the owner's feedback),
 so future work doesn't undo deliberate decisions.
 
+## Unreleased — Discovery
+- **Shapes must be discovered in the Lattice.** Once sensed, a shape appears as a dashed "Unknown form" row; a new **Forms** branch (11 nodes, one per shape after the Line) reveals each one when proven. Nodes that would spoil an undiscovered shape stay hidden. *Why: the owner felt reveals came too fast and wanted real discovery and progression.*
+- **Slower reveals:** Line at 10 Dots (was 2); the Lattice at 3 Lines; each shape is sensed only after several builds of the previous tier (e.g. Triangle at 8 Lines, Square at 6 Triangles).
+- The Lattice has 7 branches (re-angled; ring spacing 130 → 145).
+- The sim reports sensed → discovered → built times per shape, and the bot explores toward the next reveal. Sphere: ~2h06m (was ~2h).
+- New save key `vertex.save.v4` (old saves are discarded).
+
+## Unreleased — Balance config in JSON
+- **All game parameters moved to JSON** in `src/data/config/` (`economy.json`, `shapes.json`, `skills.json`, `reveals.json`), with a field reference in its `README.md`. *Why: the owner wants balancing to be easy, without touching code.*
+- Constants that were hard-coded in the logic are now config too: starting resources, base slots, spark Dots/Energy and income share, Dot tap Energy, cost-discount floors, Lattice ring/lane spacing.
+- Reveal conditions are declarative (`built`/`owned`/`energy`/`insight` thresholds).
+- Every file is validated on load; a typo throws `[config] file path: problem` instead of silently producing NaN.
+- No numbers changed: the sim output is identical to before.
+
 ## v0.3 — The Lattice
 - **Replaced the 17 one-off Theorems with the Lattice**, a 42-node radial skill tree in its own full-screen view (pan/zoom, detail panel, fog of war). *Why: the owner said the upgrades were "massive" and wanted gradual upgrades in a big tree whose costs include shapes, Energy and Insight.*
 - Most nodes have 5 ranks of small effects; 6 endless nodes act as long-term sinks; costs mix Energy + Insight + Shapes.

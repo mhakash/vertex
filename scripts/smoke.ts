@@ -57,7 +57,19 @@ try {
   check('build completes', s.shapes.line >= 1);
   await shot('02-first-line');
 
-  // 3. Lattice: open, select a node, buy a rank
+  // 3. Lattice opens after a few lines: open, select a node, buy a rank
+  check('lattice hidden after one line', await page.locator('.lattice-btn').isHidden());
+  for (let i = 0; i < 2; i++) {
+    await page.evaluate(() => {
+      const v = (window as any).vertex;
+      v.state.energy += 50;
+      v.state.shapes.dot += 2;
+    });
+    await page.locator('.row-line').click();
+    await page.evaluate(() => (window as any).vertex.game.completeBuilds());
+    await page.waitForTimeout(150);
+  }
+  await page.waitForTimeout(200);
   check('lattice button revealed', await page.locator('.lattice-btn').isVisible());
   await page.locator('.lattice-btn').click();
   await page.waitForTimeout(300);
@@ -71,6 +83,25 @@ try {
   await shot('03-lattice-early');
   await page.keyboard.press('Escape');
   check('lattice closes with Esc', await page.locator('#lattice').isHidden());
+
+  // 3b. Discovery: a sensed shape is a "?" until it's proven in the Lattice
+  await page.evaluate(() => {
+    const v = (window as any).vertex;
+    v.state.stats.built.line = 8;
+    v.state.shapes.line = 10;
+    v.state.energy = 500;
+  });
+  await page.waitForTimeout(1200);
+  check('sensed shape shows as unknown', (await page.locator('.row-mystery').first().isVisible()) && (await page.locator('.row-triangle').isHidden()));
+  await shot('03b-unknown-form');
+  await page.locator('.row-mystery').first().click();
+  await page.waitForTimeout(300);
+  check('unknown row opens its Lattice node', (await page.locator('.lat-node[data-node="closure"].selected').count()) === 1);
+  await shot('03c-discovery-node');
+  await page.locator('.ld-btn').click();
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  check('discovery makes the shape buildable', await page.locator('.row-triangle').isVisible());
 
   // 4. Late game: every shape on stage, full lattice
   await page.evaluate(() => {

@@ -6,7 +6,8 @@
  *
  * The bot approximates an attentive active player:
  *  - clicks the spark (fast early, slower later)
- *  - plans builds toward the next undiscovered shape (recursively fills ingredients)
+ *  - plans builds toward the next sensed shape (recursively fills ingredients); if that shape
+ *    is still unknown, its Lattice discovery node comes first
  *  - before Automaton it can only start a build every ~1s (human pace)
  *  - buys Lattice nodes when affordable (never spending shapes it needs for its goal)
  *  - sells surplus shapes for Insight when a Lattice node is only blocked by Insight
@@ -15,8 +16,9 @@
  * Output: time of first build of each shape + periodic snapshots + scarcity metrics.
  */
 import { BUILDABLE, SHAPES, SHAPE_IDS, type ShapeId } from '../src/data/shapes';
-import { SKILLS, type SkillNode } from '../src/data/skills';
+import { DISCOVERED_BY, SKILLS, SKILL_MAP, type SkillNode } from '../src/data/skills';
 import * as sk from '../src/core/skills';
+import { REVEALS } from '../src/data/reveals';
 import * as eco from '../src/core/economy';
 import { Game } from '../src/core/game';
 import { createInitialState } from '../src/core/state';
@@ -49,6 +51,10 @@ let bankedSamples = 0;
 game.events.on('buildComplete', (e) => {
   if (firstBuilt[e.shape] === undefined) firstBuilt[e.shape] = t;
 });
+const sensedAt: Record<string, number> = {};
+game.events.on('reveal', (e) => {
+  sensedAt[e.key] = t;
+});
 game.events.on('skill', (e) => {
   if (skillAt[e.id] === undefined) skillAt[e.id] = t;
 });
@@ -63,6 +69,20 @@ function goal(): ShapeId | null {
   return null;
 }
 
+/**
+ * With no sensed goal, explore: build what the next reveal asks for
+ * (e.g. the Square is sensed only after 6 Triangles have been made).
+ */
+function explore(): ShapeId | null {
+  for (const r of REVEALS) {
+    if (s.revealed[r.key] || !r.built) continue;
+    for (const [id, n] of Object.entries(r.built) as [ShapeId, number][]) {
+      if (id !== 'dot' && s.stats.built[id] < n && sk.isKnown(s, id)) return id;
+    }
+  }
+  return null;
+}
+
 /** Current holdings earmarked for building `target` (recursively). */
 function earmarked(target: ShapeId | null): Record<ShapeId, number> {
   const need = Object.fromEntries(SHAPE_IDS.map((id) => [id, 0])) as Record<ShapeId, number>;
@@ -74,8 +94,17 @@ function earmarked(target: ShapeId | null): Record<ShapeId, number> {
     need[id] += use;
     // Only the goal's direct ingredients are reserved; deeper tiers stay free to invest.
   };
-  for (const [k, c] of eco.recipeEntries(target)) req(k, c);
+  // An unknown goal must be discovered first: reserve the discovery node's shapes instead.
+  const disc = discoveryNode(target);
+  const reserve = disc ? (Object.entries(sk.skillCost(s, disc).shapes) as [ShapeId, number][]) : eco.recipeEntries(target);
+  for (const [k, c] of reserve) req(k, c);
   return need;
+}
+
+/** The Lattice node that would discover `id`, if it's still unknown. */
+function discoveryNode(id: ShapeId): SkillNode | null {
+  const node = DISCOVERED_BY[id];
+  return node && !sk.isKnown(s, id) ? SKILL_MAP[node] : null;
 }
 
 /** Net Energy/s gained per Energy spent if we build `id` now (consumes ingredients). */
@@ -127,6 +156,10 @@ function botStep() {
       .filter(({ c }) => c.energy <= Math.max(eps1 * 90, s.energy) && c.insight <= s.insight + 50)
       .sort((a, b) => a.c.energy - b.c.energy);
     skillTarget = open[0]?.n ?? null;
+    // Discovering the next shape beats any other node.
+    const g = goal();
+    const disc = g && discoveryNode(g);
+    if (disc && sk.visibility(s, disc) === 'open') skillTarget = disc;
     if (skillTarget && sk.canBuySkill(s, skillTarget)) game.buySkill(skillTarget.id);
   }
 
@@ -174,7 +207,7 @@ function botStep() {
 
   // Constructor
   actionCd -= DT;
-  const target = g ?? 'line';
+  const target = g ?? explore() ?? 'line';
   let idleE = 0;
   let idleS = 0;
   for (let i = 0; i < s.slots.length; i++) {
@@ -261,15 +294,18 @@ while (t < END) {
   }
 }
 
-console.log('\n── First build of each shape ──');
+console.log('\n── Shapes: sensed → discovered (Lattice) → first built ──');
 let prev = 0;
+const col = (v: number | undefined) => (v === undefined ? '—' : fmtTime(v)).padStart(9);
 for (const id of BUILDABLE) {
+  const node = DISCOVERED_BY[id];
   const at = firstBuilt[id];
+  const line = `  ${SHAPES[id].name.padEnd(13)} ${col(sensedAt[id])} ${node ? col(skillAt[node]) : '        ·'} ${col(at)}`;
   if (at === undefined) {
-    console.log(`  ${SHAPES[id].name.padEnd(13)}  —  not reached`);
+    console.log(`${line}   not reached`);
     continue;
   }
-  console.log(`  ${SHAPES[id].name.padEnd(13)} ${fmtTime(at).padStart(8)}   (+${fmtTime(at - prev)})`);
+  console.log(`${line}   (+${fmtTime(at - prev)})`);
   prev = at;
 }
 console.log('\n── Lattice (first rank of each node) ──');

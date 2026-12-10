@@ -1,0 +1,114 @@
+# Game config — edit these files to balance Vertex
+
+Every gameplay number lives in the JSON files in this folder. The TypeScript loaders
+next to them (`../shapes.ts`, `../skills.ts`, `../rules.ts`, `../reveals.ts`) validate them
+on load, so a typo fails loudly with its file and path, for example:
+
+```
+[config] skills.json node "point_density".effects[0].kind: "sparkDot" is not one of: prod, synergy, …
+```
+
+Workflow: edit JSON → `npm run sim` (balance timeline) → compare with `GAME_DESIGN.md` §9.
+Under `npm run dev`, Vite reloads the page when a file is saved.
+
+| File | What it holds |
+| --- | --- |
+| `economy.json` | starting resources, base slots, spark, tap, Pulse, Tempo, cost floors |
+| `shapes.json` | the 13 shapes: recipe, costs, build time, production, sell value, stage look |
+| `skills.json` | the Lattice: view layout, branches, and every node (effects, costs, position) |
+| `reveals.json` | when each feature/shape is revealed to the player, and its toast message |
+
+## economy.json
+
+| Field | Meaning |
+| --- | --- |
+| `start.energy`, `start.insight` | resources in a new game |
+| `start.shapes` | shapes in a new game, e.g. `{"dot": 5}` |
+| `slots.base` | build slots before Lattice bonuses |
+| `spark.dots` | Dots per click on the central point (before Lattice) |
+| `spark.energy`, `spark.incomeShare` | Energy per click = `energy + income/s × (incomeShare + Lattice)` |
+| `tap.dotEnergy` | Energy for tapping a Dot on the stage (other shapes give 1 s of their production) |
+| `pulse.baseCost`, `pulse.growth` | Pulse level cost = `baseCost × growth^level` (Energy) |
+| `pulse.dotsPerLevel` | Dots/s per Pulse level |
+| `tempo.baseCost`, `tempo.growth` | Tempo level cost = `baseCost × growth^level` (Energy) |
+| `tempo.speedPerLevel` | build speed = `1 + level × speedPerLevel` |
+| `floors.energyCostMultiplier` | shape Energy-cost discounts can't go below this (0.4 = at most −60%) |
+| `floors.skillCostMultiplier` | Lattice cost discounts can't go below this |
+
+## shapes.json
+
+`groups` names the menu sections. `shapes` lists every shape **in tier order** (the order
+is used for menus, unlocks and the sim's goals). The 13 ids are fixed in code because
+each has its own geometry; to add a shape, see AGENTS.md → "Add a shape".
+
+| Field | Meaning |
+| --- | --- |
+| `recipe` | ingredients consumed per build, e.g. `{"line": 3}`; ingredients must appear earlier |
+| `baseEnergy`, `energyGrowth` | Energy cost = `baseEnergy × energyGrowth^owned × discounts` |
+| `buildTime` | seconds per build in one slot, before speed bonuses |
+| `production` | Energy/s per unit owned (Dots must stay 0: piles of Dots made Energy unlimited) |
+| `sellValue` | Insight per unit dissolved (0 = can't be sold) |
+| `group` | `origin`, `plane`, `solid` or `limit` (Lattice bonuses target groups) |
+| `color`, `size` | stage drawing |
+| `displayCap` | max instances drawn on the stage (more are recycled) |
+| `orbit`, `orbitSpeed` | stage orbit band `[inner, outer]` radius, and rad/s (sign = direction) |
+
+Balance notes:
+- Each shape produces ~2–5× the Energy of its ingredients, so building up is worth it, but it costs Energy (which scales with the number owned) and Constructor time.
+- Build count is the real bottleneck: a Dodecahedron needs ~169 builds in total. Slots, repeat (Automaton) and speed (Tempo, Lattice) are the answer.
+- Triangles are needed by almost everything, which makes them a constant management choice.
+
+## skills.json
+
+- `layout.ringSpacing` / `layout.laneSpacing`: px between rings, and px of sideways arc per lane unit.
+- `branches.<id>`: `name`, `angle` (degrees, 0 = right, 90 = down), `color`. The seven ids are fixed. `forms` holds the discovery nodes.
+- `nodes[]`: one entry per Lattice node.
+
+| Node field | Meaning |
+| --- | --- |
+| `id`, `name`, `flavor`, `icon` | identity; `icon` is a shape id or a short glyph |
+| `branch`, `ring`, `lane` | position: radius = `ring × ringSpacing`, sideways = `lane × laneSpacing` |
+| `requires` | node ids that need at least one rank first |
+| `maxRank` | number of ranks (`0` = endless) |
+| `effects` | per-rank effects (they add up across ranks and nodes), see below |
+| `cost` | `{"energy": [base, growth], "insight": [...], "shapes": {"cube": [...]}}`; rank r costs `base × growth^r` |
+| `revealKey` | optional: the node is hidden until this reveal key is set |
+
+Effect kinds (per rank):
+
+| `kind` | Fields | Effect |
+| --- | --- | --- |
+| `prod` | `target`, `pct` | +pct Energy output; target = a shape id, `all`, `plane` or `solid` |
+| `synergy` | `target` (`solid`/`all`), `pct` | +pct output per distinct shape type owned in that group |
+| `buildSpeed` | `pct` | +pct build speed |
+| `slots` | `n` | +n build slots |
+| `sparkDots` | `n` | +n Dots per spark |
+| `sparkEnergy` | `pct` | +pct of income released per spark |
+| `pulse` | `pct` | +pct Pulse output |
+| `tap` | `pct` | +pct Energy from tapping shapes |
+| `sell` | `pct` | +pct Insight from dissolving |
+| `insightRate` | `n` | +n Insight per second |
+| `energyCost` | `target` (`all`/`plane`), `pct` | −pct shape Energy costs |
+| `skillCost` | `pct` | −pct Lattice Energy & Insight costs |
+| `unlock` | `feature` (`repeat`) | unlocks repeat builds (⟲) |
+| `discover` | `shape` | makes a sensed shape known: named and buildable. Needs `maxRank: 1`; one node per shape |
+
+New effect kinds need code; see AGENTS.md → "The Lattice".
+
+Discovery: a shape that some node `discover`s stays an "Unknown form" (shown as "?", not buildable) after it's
+sensed, until that node is proven. Give discovery nodes `revealKey` = the shape id so they appear when it's sensed.
+Before it's proven, a discovery node shows a "?" and its own (riddle-like) `name`; after, the shape's name and icon.
+Any node whose icon, shape costs or `prod` target names a still-unknown shape is hidden automatically.
+
+## reveals.json
+
+`rules` are checked in order. A shape's key (e.g. `"triangle"`) means it's *sensed*. Each `when` lists thresholds that must **all** be met:
+
+```json
+{"key": "pulse", "when": {"built": {"line": 2}}, "message": "Pulse — dots without clicking"}
+```
+
+- `built`: lifetime count made of each shape · `owned`: count currently held · `energy` / `insight`: current amount.
+- `{"auto": "shapes", "except": [...], "message": "New form: {name}"}` adds one rule per buildable shape:
+  it's revealed once each ingredient has been made (for Dots, the full recipe amount).
+- Keys are read by the UI (`state.revealed[key]`), so renaming one needs a code change.

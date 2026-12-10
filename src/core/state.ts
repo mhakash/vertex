@@ -1,3 +1,4 @@
+import { RULES } from '../data/rules';
 import { SHAPE_IDS, type ShapeId } from '../data/shapes';
 
 export type ShapeCounts = Record<ShapeId, number>;
@@ -52,14 +53,14 @@ export function zeroShapes(): ShapeCounts {
 export function createInitialState(): GameState {
   return {
     version: 1,
-    energy: 0,
-    insight: 0,
-    shapes: zeroShapes(),
+    energy: RULES.start.energy,
+    insight: RULES.start.insight,
+    shapes: { ...zeroShapes(), ...RULES.start.shapes },
     skills: {},
     skillRev: 0,
     pulseLevel: 0,
     tempoLevel: 0,
-    slots: [{ job: null, repeat: false, last: null }],
+    slots: [], // filled to the slot count by Game
     revealed: {},
     stats: {
       playTime: 0,

@@ -1,0 +1,23 @@
+{
+  "rules": [
+    {"key": "dot", "when": {"built": {"dot": 1}}},
+    {"key": "energy", "when": {"energy": 0.3}},
+    {"key": "line", "when": {"built": {"dot": 10}}, "message": "Two points could be joined — the Constructor awakens"},
+    {"key": "lattice", "when": {"built": {"line": 3}}, "message": "The Lattice opens — a tree of everything provable"},
+    {"key": "pulse", "when": {"built": {"line": 5}}, "message": "Pulse — dots without clicking"},
+    {"key": "triangle", "when": {"built": {"line": 8}}, "message": "Lines want to close in on something… (Lattice)"},
+    {"key": "sell", "when": {"built": {"triangle": 3}}, "message": "Shapes can be dissolved into Insight ◇"},
+    {"key": "square", "when": {"built": {"triangle": 6}}, "message": "An unknown form stirs (Lattice)"},
+    {"key": "tempo", "when": {"built": {"square": 2}}, "message": "Tempo — quicken the Constructor"},
+    {"key": "pentagon", "when": {"built": {"square": 4}}, "message": "An unknown form stirs (Lattice)"},
+    {"key": "hexagon", "when": {"built": {"pentagon": 2, "triangle": 30}}, "message": "An unknown form stirs (Lattice)"},
+    {"key": "tetrahedron", "when": {"built": {"hexagon": 2}}, "message": "Something wants to leave the plane… (Lattice)"},
+    {"key": "sphere", "when": {"built": {"tetrahedron": 1}}, "message": "A final form is sensed, far away"},
+    {"key": "cube", "when": {"built": {"tetrahedron": 2, "square": 20}}, "message": "An unknown form stirs (Lattice)"},
+    {"key": "octahedron", "when": {"built": {"cube": 1}}, "message": "An unknown form stirs (Lattice)"},
+    {"key": "icosahedron", "when": {"built": {"octahedron": 2}}, "message": "An unknown form stirs (Lattice)"},
+    {"key": "dodecahedron", "when": {"built": {"icosahedron": 1, "pentagon": 15}}, "message": "An unknown form stirs (Lattice)"},
+    {"key": "circle", "when": {"built": {"dodecahedron": 1}}, "message": "An unknown form stirs (Lattice)"},
+    {"key": "complete", "when": {"built": {"sphere": 1}}, "message": "✦ The Perfect Sphere is complete ✦"}
+  ]
+}

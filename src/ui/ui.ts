@@ -1,5 +1,5 @@
 import { BUILDABLE, GROUP_NAMES, SHAPES, SHAPE_IDS, type ShapeGroup, type ShapeId } from '../data/shapes';
-import { SKILL_MAP } from '../data/skills';
+import { DISCOVERED_BY, SKILL_MAP, discoveryOf } from '../data/skills';
 import * as sk from '../core/skills';
 import { Lattice } from './lattice';
 import * as eco from '../core/economy';
@@ -72,6 +72,8 @@ export class UI {
   private inv = new Map<ShapeId, InvRow>();
   private invTitle!: HTMLElement;
   private cards = new Map<ShapeId, ShapeRow>();
+  /** "?" rows for shapes that are sensed but not yet discovered. */
+  private mysteries = new Map<ShapeId, HTMLButtonElement>();
   private pulse!: Row;
   readonly lattice: Lattice;
   private latticeBtn!: HTMLButtonElement;
@@ -97,7 +99,9 @@ export class UI {
     game.events.on('skill', (e) => {
       const n = SKILL_MAP[e.id];
       // Only announce new nodes; further ranks are shown by the node's burst animation.
-      if (e.rank === 1) this.toast(`Proven: ${n.name}`);
+      const shape = discoveryOf(n);
+      if (shape) this.toast(`Discovered: ${SHAPES[shape].name}`);
+      else if (e.rank === 1) this.toast(`Proven: ${n.name}`);
     });
 
     const mute = $('btn-mute');
@@ -258,6 +262,20 @@ export class UI {
       r.sub.append(...chips.map((c) => c.el), h('span', { class: 'row-yield', text: `+${fmt(def.production)}/s` }));
       buildPane.append(r.row);
       this.cards.set(id, { ...r, chips });
+
+      const node = DISCOVERED_BY[id];
+      if (node) {
+        const m = makeRow({
+          cls: 'row-shape row-mystery',
+          icon: h('span', { class: 'row-glyph row-glyph-mystery', text: '?' }),
+          title: 'Unknown form',
+          tooltip: 'Something new is taking shape. Prove it in the Lattice to learn what it is.',
+          onClick: () => this.lattice.focus(node),
+        });
+        setText(m.sub, 'Discover it in the Lattice ✳');
+        buildPane.append(m.row);
+        this.mysteries.set(id, m.row);
+      }
     }
 
     this.setTab('build');
@@ -287,7 +305,7 @@ export class UI {
     reveal(this.invTitle, !!rv.dot);
     for (const id of SHAPE_IDS) {
       const r = this.inv.get(id)!;
-      reveal(r.row, !!rv[id] || s.shapes[id] >= 1);
+      reveal(r.row, (!!rv[id] && sk.isKnown(s, id)) || s.shapes[id] >= 1);
       setText(r.count, fmtInt(s.shapes[id]));
       const prod = eco.shapeProduction(s, id);
       setText(r.rate, prod > 0 ? `+${fmt(prod)} E/s` : '');
@@ -324,10 +342,13 @@ export class UI {
 
     // Shape rows
     const hasFree = this.game.freeSlot() >= 0;
-    for (const { head, ids } of this.groupHeads.values()) reveal(head, ids.some((id) => rv[id]));
+    for (const { head, ids } of this.groupHeads.values()) reveal(head, ids.some((id) => rv[id] && sk.isKnown(s, id)));
     for (const id of BUILDABLE) {
       const c = this.cards.get(id)!;
-      reveal(c.row, !!rv[id]);
+      const known = sk.isKnown(s, id);
+      const mystery = this.mysteries.get(id);
+      if (mystery) reveal(mystery, !!rv[id] && !known);
+      reveal(c.row, !!rv[id] && known);
       if (c.row.hidden) continue;
       setText(c.meta, `×${fmtInt(s.shapes[id])}`);
       for (const ch of c.chips) ch.el.classList.toggle('short', s.shapes[ch.id] < ch.n);

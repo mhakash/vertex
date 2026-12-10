@@ -157,6 +157,14 @@ h3 { margin: 12px 0 6px; font-size: 11px; font-weight: 500; color: var(--muted);
 .chip.short { border-color: rgba(255, 138, 122, 0.4); }
 .row-glyph { color: var(--insight); font-size: 18px; }
 .row-glyph-tempo { color: var(--accent); font-size: 20px; }
+/* A sensed but undiscovered shape: dim, dashed, and it pulses gently to invite a look at the Lattice. */
+.row-glyph-mystery { color: var(--muted); font-size: 20px; animation: mystery 3.2s ease-in-out infinite; }
+.row.row-mystery { border-style: dashed; border-color: rgba(201, 167, 255, 0.35); cursor: pointer; }
+.row.row-mystery:hover { background: rgba(201, 167, 255, 0.08); border-color: rgba(201, 167, 255, 0.7); }
+.row.row-mystery .row-icon, .row.row-mystery .row-title { opacity: 1; }
+.row.row-mystery .row-title { color: var(--text, #dfe6f0); font-style: italic; }
+.row.row-mystery .row-sub { color: var(--insight); }
+@keyframes mystery { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
 .proven-item { font-size: 12px; color: var(--muted); padding: 3px 0; }
 
 /* ── Toasts ── */
@@ -269,6 +277,7 @@ h3 { margin: 12px 0 6px; font-size: 11px; font-weight: 500; color: var(--muted);
 .lat-icon { opacity: 0.55; pointer-events: none; }
 .lat-node.owned .lat-icon { opacity: 1; }
 .lat-glyph { fill: var(--c); font-size: 17px; }
+.lat-mystery { pointer-events: none; opacity: 0.8; }
 .lat-unknown { fill: var(--muted); font-size: 16px; display: none; pointer-events: none; }
 .lat-node.unknown .lat-unknown { display: block; }
 .lat-node.unknown .lat-icon, .lat-node.unknown .lat-pip { display: none; }

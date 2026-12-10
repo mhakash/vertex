@@ -1,5 +1,5 @@
 import type { ShapeId } from '../data/shapes';
-import { SKILL_MAP } from '../data/skills';
+import { DISCOVERED_BY, SKILL_MAP } from '../data/skills';
 import * as sk from './skills';
 import { REVEALS } from '../data/reveals';
 import * as eco from './economy';
@@ -65,6 +65,10 @@ export class Game {
     const i = slotIndex ?? this.freeSlot();
     if (i < 0 || !s.slots[i] || s.slots[i].job) {
       if (!auto) this.events.emit('fail', { reason: 'All build slots are busy' });
+      return false;
+    }
+    if (!sk.isKnown(s, id)) {
+      if (!auto) this.events.emit('fail', { reason: 'This form is still unknown — seek it in the Lattice' });
       return false;
     }
     if (!eco.canAfford(s, id)) {
@@ -229,8 +233,12 @@ export class Game {
     for (const slot of this.state.slots) if (slot.job) slot.job.elapsed = slot.job.duration;
   }
 
+  /** Dev: reveal every feature and discover every shape. */
   revealAll(): void {
-    for (const r of REVEALS) this.state.revealed[r.key] = true;
+    const s = this.state;
+    for (const r of REVEALS) s.revealed[r.key] = true;
+    for (const node of Object.values(DISCOVERED_BY)) s.skills[node!] = Math.max(1, s.skills[node!] ?? 0);
+    s.skillRev++;
   }
 
   checkReveals(): void {

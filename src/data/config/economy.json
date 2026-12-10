@@ -1,0 +1,32 @@
+{
+  "start": {
+    "energy": 0,
+    "insight": 0,
+    "shapes": {}
+  },
+  "slots": {
+    "base": 1
+  },
+  "spark": {
+    "dots": 1,
+    "energy": 1,
+    "incomeShare": 0.02
+  },
+  "tap": {
+    "dotEnergy": 0.5
+  },
+  "pulse": {
+    "baseCost": 15,
+    "growth": 1.85,
+    "dotsPerLevel": 0.5
+  },
+  "tempo": {
+    "baseCost": 500,
+    "growth": 2.6,
+    "speedPerLevel": 0.1
+  },
+  "floors": {
+    "energyCostMultiplier": 0.4,
+    "skillCostMultiplier": 0.5
+  }
+}

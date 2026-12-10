@@ -68,11 +68,17 @@ index.html           static shell: #topbar, #inventory, #stage (svg), #menu, #to
 src/
   main.ts            wiring: Game + Stage + UI + Synth + DevTools, main loop, autosave, visibility pause
   style.css          all styles (CSS variables at :root)
-  data/              ★ pure data & balance numbers (edit these to tune the game)
-    shapes.ts        13 shapes: recipe, costs, build time, production, sell value, color, orbit, size
-                     + PULSE and TEMPO generator constants
-    skills.ts        the Lattice: branches + 42 nodes (effects, costs, ring/lane layout)
-    reveals.ts       gradual-reveal rules (key → condition → toast message)
+  data/
+    config/          ★ ALL balance numbers, as JSON (edit these to tune the game; README.md = field reference)
+      economy.json   start resources, base slots, spark, tap, Pulse, Tempo, cost floors
+      shapes.json    13 shapes: recipe, costs, build time, production, sell value, color, orbit, size
+      skills.json    the Lattice: layout, branches + 42 nodes (effects, costs, ring/lane)
+      reveals.json   gradual-reveal rules (key → declarative condition → toast message)
+    check.ts         validation helpers: bad JSON throws "[config] file path: problem" at load
+    shapes.ts        loads + validates shapes.json → SHAPES, SHAPE_IDS, BUILDABLE, SOLIDS, ShapeId type
+    rules.ts         loads + validates economy.json → RULES
+    skills.ts        loads + validates skills.json → SKILLS, SKILL_MAP, BRANCHES, Effect types
+    reveals.ts       loads reveals.json → REVEALS (conditions compiled to functions)
   core/              game logic, no DOM (runs in Node for the simulator)
     state.ts         GameState type + createInitialState()
     game.ts          Game class: actions (spark, startBuild, sell, buySkill, buyPulse, buyTempo…), update(dt), simulate()
@@ -116,10 +122,18 @@ scripts/
 - Slots = `1 + lattice slots` (max 5 currently).
 - **Dots produce no Energy** (intentional, see CHANGELOG). Each spark gives Dots + Energy (`1 + income × (2% + lattice)`).
 
+### Discovery (sensed → known)
+- A shape is **sensed** when its reveal key is set (`config/reveals.json`) and **known** once its discovery node
+  (`{"kind": "discover", "shape": …}`, branch `forms`) is proven. `sk.isKnown(s, id)` decides; shapes without a
+  discovery node (Dot, Line) are known as soon as they're sensed. `DISCOVERED_BY` in `data/skills.ts` maps shape → node.
+- Unknown shapes can't be built (`canAfford`/`startBuild`), show as a "?" **Unknown form** row (click → `lattice.focus(node)`),
+  and are hidden from the inventory. Lattice nodes that mention an unknown shape (icon, shape costs, `prod` target) are hidden.
+- Dev "Reveal all" also proves every discovery node.
+
 ### The Lattice (`data/skills.ts`, `core/skills.ts`, `ui/lattice.ts`)
 - Node = `{ id, branch, ring, lane, requires[], maxRank (0 = endless), effects[], cost: {energy,insight,shapes: [base, growth]}, icon, revealKey? }`.
 - Position: polar, `radius = ring × 130`, `angle = branchAngle + lane × 100 / radius`. Check new nodes visually for overlap (`npm run smoke` → `05-lattice-full.png`).
-- **Effects are declarative.** To add a new effect kind: extend the `Effect` union → `apply()` in `core/skills.ts` → `describeEffect()` → consume it in `economy.ts`.
+- **Effects are declarative.** To add a new effect kind: extend the `Effect` union and `EFFECT_KINDS`/`parseEffect()` in `data/skills.ts` → `apply()` in `core/skills.ts` → `describeEffect()` → consume it in `economy.ts`.
 - `mods(s)` is cached per state object and keyed on `s.skillRev`. **Any code that changes `s.skills` must do `s.skillRev++`** (dev tools do this).
 - Visibility: `open` (prerequisites met), `unknown` (shown as "?", one step away), `hidden`. `revealKey` hides a node until a reveal key is set.
 
@@ -131,19 +145,19 @@ scripts/
 ## 5. How to… (recipes)
 
 **Add a shape**
-1. `src/data/shapes.ts`: add the id to `ShapeId`, then a `DEFS` entry (order = tier). Pick a logical recipe.
+1. `src/data/shapes.ts`: add the id to `ShapeId` and `KNOWN_IDS`. Then add an entry to `config/shapes.json` (order = tier). Pick a logical recipe.
 2. `src/render/geometry.ts`: 2D polygons go in `POLYGON_SIDES`; 3D shapes get a `MODELS` entry. Special shapes get a branch in `drawShape()`.
 3. `src/render/stage.ts` → `place()`: add a rotation style if the default isn't right.
-4. Reveals are automatic (`shapeRule` in `reveals.ts`: revealed once each ingredient has been built).
+4. Add a reveal rule (when it's sensed) to `config/reveals.json` and a discovery node to the `forms` branch of `config/skills.json`.
 5. Consider Lattice nodes that use it. Then run `npm run sim` and `npm run smoke`.
 
-**Add a Lattice node**: add it to `SKILLS` with a sensible `ring`/`lane`, check the layout in the smoke screenshot, then run the sim.
+**Add a Lattice node**: add it to `nodes` in `config/skills.json` with a sensible `ring`/`lane`, check the layout in the smoke screenshot, then run the sim.
 
-**Add a reveal**: add a rule to `REVEALS`, then gate the UI with `reveal(el, !!state.revealed[key])`.
+**Add a reveal**: add a rule to `config/reveals.json`, then gate the UI with `reveal(el, !!state.revealed[key])`.
 
 **Add a sound**: add a method to `Synth` that uses `voice()` with sine, soft attack and a warm register. Rate-limit it with `throttle()`. Subscribe in `main.ts`.
 
-**Change balance**: edit `data/*.ts` → `npm run sim` → compare against the targets in `GAME_DESIGN.md` §9 → update that table.
+**Change balance**: edit `src/data/config/*.json` → `npm run sim` → compare against the targets in `GAME_DESIGN.md` §9 → update that table.
 
 ## 6. Dev mode
 
@@ -154,7 +168,7 @@ scripts/
 ## 7. Conventions
 
 - TypeScript strict. No unused locals/params (the build fails otherwise).
-- Keep **balance numbers in `src/data/`**, not scattered through the logic.
+- Keep **every balance number in `src/data/config/*.json`**, never as a literal in the logic. A new tunable goes into the JSON, its loader (with validation) and `config/README.md`.
 - Data-driven over special cases: prefer adding effect kinds or data fields to `if (id === 'x')` branches.
 - UI updates touch the DOM only when values change (`setText`, `classList.toggle`).
 - Write comments that explain *why*, especially for balance and UX choices.
@@ -167,6 +181,7 @@ scripts/
 - **Toasts** must be capped (max 4 on screen). Bulk actions (dev tools, reveal all) can spam them.
 - **Progress bars** need per-frame updates plus interpolation (`jobProgress`), or they stutter at the 20 Hz tick.
 - **Number format**: rounding can produce "1000.0B". `fmt()` rolls over to the next suffix.
+- **Sim bot exploring**: reveals now need several builds of the previous tier. A bot with no sensed goal must build toward the next reveal (`explore()` in `sim.ts`), or it stalls: with Euclid maxed, Triangles lose Energy compared with their 3 Lines.
 - **Sim bot behaviour**: the bot reserves only the goal's *direct* ingredients. Reserving the whole recursive tree made it never invest or sell, which distorted balance conclusions. If sim results look odd, check bot logic before changing the numbers.
 - **Dots producing Energy** made Energy unlimited (Dots pile up endlessly). That's why they produce 0.
 - The Lattice overlay sits at `z-index: 50`, toasts at `80`, the dev panel at `100`.
