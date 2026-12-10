@@ -15,6 +15,7 @@ import { fmt, fmtTime } from '../core/format';
 import type { Game } from '../core/game';
 import { clearSave, exportSave, importSave, saveState } from '../core/save';
 import { h, setText } from '../ui/dom';
+import { perf } from '../perf';
 
 const DEV_KEY = 'vertex.dev';
 
@@ -32,9 +33,6 @@ export class DevTools {
   private info!: HTMLElement;
   private speedBtns: HTMLButtonElement[] = [];
   private pauseBtn!: HTMLButtonElement;
-  private fps = 0;
-  private frames = 0;
-  private fpsT = 0;
 
   constructor(private game: Game) {
     const btn = document.getElementById('btn-dev')!;
@@ -149,14 +147,7 @@ export class DevTools {
   }
 
   /** Called every frame. */
-  frame(dt: number): void {
-    this.frames++;
-    this.fpsT += dt;
-    if (this.fpsT >= 0.5) {
-      this.fps = Math.round(this.frames / this.fpsT);
-      this.frames = 0;
-      this.fpsT = 0;
-    }
+  frame(): void {
     if (this.panel.hidden) return;
     const g = this.game;
     const st = g.state;
@@ -166,7 +157,7 @@ export class DevTools {
     setText(
       this.info,
       [
-        `fps        ${this.fps}`,
+        `fps        ${perf.fps.toFixed(0)}   js ${perf.workAvg.toFixed(2)}ms avg, ${perf.workMax.toFixed(1)}ms max${g.state.settings.powerSaver ? '   (power saver)' : ''}`,
         `play time  ${fmtTime(st.stats.playTime)}`,
         `E/s        ${fmt(eco.energyPerSecond(st))}`,
         `dots/s     ${fmt(eco.pulseRate(st))}`,

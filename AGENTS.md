@@ -36,6 +36,7 @@ These are decisions the owner has made. Don't reverse them without asking.
 - **Features are revealed gradually**: never show everything at once.
 - **Sound must be soothing.** Warm register (~200–900 Hz), sine waves, soft attacks, no constant drones. The owner noticed harshness twice; see §8.
 - **Pre-release: no save migrations.** If the save format changes incompatibly, bump the key in `src/core/save.ts` and add the old one to `OLD_KEYS`.
+- **Power saver is manual only** (⚡ button). Don't switch it on automatically (e.g. on battery); the owner chose this.
 - A **dev mode** must always exist for testing (time skip, resources, unlocks).
 
 ## 3. Commands
@@ -48,6 +49,7 @@ npm run build      # typecheck + production build → dist/
 npm run sim        # balance simulator (bot plays headlessly, ~2s) → timeline + scarcity metrics
 npm run sim -- --hours 6 --verbose
 npm run smoke      # browser smoke test (headless Chrome) → pass/fail + screenshots in .smoke/
+npm run perf       # CPU per scenario (early / late stage / Lattice); add --power-saver, --secs N, --headed
 ```
 
 **Before committing, always run `npm run typecheck`, `npm run smoke`, and `npm run sim`** (the sim
@@ -66,7 +68,8 @@ Notes:
 ```
 index.html           static shell: #topbar, #inventory, #stage (svg), #menu, #toasts, #dev-panel
 src/
-  main.ts            wiring: Game + Stage + UI + Synth + DevTools, main loop, autosave, visibility pause
+  main.ts            wiring: Game + Stage + UI + Synth + DevTools, main loop (fps cap), autosave, visibility pause
+  perf.ts            runtime counters (fps, JS ms/frame) → dev panel, window.vertexPerf
   style.css          all styles (CSS variables at :root)
   data/
     config/          ★ ALL balance numbers, as JSON (edit these to tune the game; README.md = field reference)
@@ -112,7 +115,7 @@ scripts/
 ### Main loop (`main.ts`)
 - `requestAnimationFrame` loop. Logic runs in **fixed steps of `TICK = 0.05s`** using an accumulator (×`dev.speed`). Real dt is capped at 0.25s, so there's no catch-up after a hidden tab.
 - `game.lag` = leftover accumulator time. Use `game.jobProgress(job)` for **smooth visual progress** between ticks (bars would stutter otherwise).
-- Stage renders every frame. UI `update()` runs at ~10 Hz. UI `frame()` (progress bars only) runs every frame.
+- Rendering is capped at 60 fps (30 in power saver, `settings.powerSaver`). The stage is skipped while the Lattice is open. UI `update()` runs at ~10 Hz. UI `frame()` (progress bars only) runs every frame.
 - Autosave every 10s, plus on `pagehide` and when the tab is hidden.
 
 ### Economy rules (see `core/economy.ts`)
@@ -186,4 +189,5 @@ scripts/
 - **Sim bot exploring**: reveals now need several builds of the previous tier. A bot with no sensed goal must build toward the next reveal (`explore()` in `sim.ts`), or it stalls: with Euclid maxed, Triangles lose Energy compared with their 3 Lines.
 - **Sim bot behaviour**: the bot reserves only the goal's *direct* ingredients. Reserving the whole recursive tree made it never invest or sell, which distorted balance conclusions. If sim results look odd, check bot logic before changing the numbers.
 - **Dots producing Energy** made Energy unlimited (Dots pile up endlessly). That's why they produce 0.
+- **Heat/battery**: SVG filters are re-rendered whenever anything inside them moves. Never put a filter on each layer or instance of the stage; everything glowing goes inside the one `glow-stage` group. Don't animate CSS `filter`/`drop-shadow` in endless loops (many Lattice nodes at once). Run `npm run perf` before and after visual changes.
 - The Lattice overlay sits at `z-index: 50`, toasts at `80`, the dev panel at `100`.

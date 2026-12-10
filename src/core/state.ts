@@ -53,6 +53,8 @@ export interface GameState {
   settings: {
     muted: boolean;
     ambient: boolean;
+    /** Lower frame rate and no glow, for laptops on battery. */
+    powerSaver: boolean;
   };
 }
 
@@ -83,6 +85,6 @@ export function createInitialState(): GameState {
       insightEarned: 0,
       skillsBought: 0,
     },
-    settings: { muted: false, ambient: true },
+    settings: { muted: false, ambient: true, powerSaver: false },
   };
 }

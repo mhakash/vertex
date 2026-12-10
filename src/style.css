@@ -317,9 +317,11 @@ h3 { margin: 12px 0 6px; font-size: 11px; font-weight: 500; color: var(--muted);
   50% { filter: drop-shadow(0 0 12px var(--c)); }
 }
 
+/* Many nodes can be affordable at once: pulse the stroke, not a filter
+   (an animated drop-shadow repaints a blur per node every frame). */
 @keyframes lat-ready {
-  0%, 100% { filter: drop-shadow(0 0 2px var(--c)); }
-  50% { filter: drop-shadow(0 0 10px var(--c)); }
+  0%, 100% { stroke-opacity: 0.5; }
+  50% { stroke-opacity: 1; }
 }
 @keyframes lat-burst {
   0% { filter: drop-shadow(0 0 0 var(--c)); }
@@ -362,3 +364,6 @@ h3 { margin: 12px 0 6px; font-size: 11px; font-weight: 500; color: var(--muted);
 .ld-bar { height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.06); overflow: hidden; display: none; }
 .lattice-detail.proving .ld-bar { display: block; }
 .ld-bar-fill { height: 100%; background: var(--c); transform-origin: left; transform: scaleX(0); box-shadow: 0 0 8px var(--c); }
+
+/* ── Power saver: stop endless decorative animations ── */
+body.power-saver *, body.power-saver *::before, body.power-saver *::after { animation-iteration-count: 1 !important; }

@@ -124,6 +124,14 @@ export class UI {
       syncAmb();
     });
     syncAmb();
+
+    const power = $('btn-power');
+    const syncPower = () => power.classList.toggle('off', !game.state.settings.powerSaver);
+    power.addEventListener('click', () => {
+      game.state.settings.powerSaver = !game.state.settings.powerSaver;
+      syncPower();
+    });
+    syncPower();
   }
 
   // ───────────────────────── construction ─────────────────────────

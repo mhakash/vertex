@@ -83,6 +83,8 @@ export class Stage {
   private flights: Flight[] = [];
   private fx: Fx[] = [];
   private lastT = 0;
+  private glowGroup: SVGGElement;
+  private glowOn = true;
   private sparkBump = -10;
 
   constructor(
@@ -99,15 +101,29 @@ export class Stage {
     const m = svg('feMerge', {}, f);
     svg('feMergeNode', { in: 'b' }, m);
     svg('feMergeNode', { in: 'SourceGraphic' }, m);
+    // The stage glow runs as ONE blur pass over a fixed region (the viewBox).
+    // A filter per shape layer meant ~15 full-stage blurs every frame, which
+    // was the main reason laptops ran hot.
+    const fs = svg(
+      'filter',
+      { id: 'glow-stage', filterUnits: 'userSpaceOnUse', x: -500, y: -400, width: 1000, height: 800 },
+      defs,
+    );
+    svg('feGaussianBlur', { stdDeviation: 3.2, result: 'b' }, fs);
+    const ms = svg('feMerge', {}, fs);
+    svg('feMergeNode', { in: 'b' }, ms);
+    svg('feMergeNode', { in: 'SourceGraphic' }, ms);
 
     const grad = svg('radialGradient', { id: 'vignette' }, defs);
     svg('stop', { offset: '0%', 'stop-color': '#121626', 'stop-opacity': 1 }, grad);
     svg('stop', { offset: '100%', 'stop-color': '#07080c', 'stop-opacity': 0 }, grad);
     svg('circle', { r: 420, fill: 'url(#vignette)' }, root);
 
-    // Dots at the back, inner (higher-tier) shapes on top.
+    // Dots at the back, inner (higher-tier) shapes on top. Retiring shapes and
+    // effects live in the same glowing group, so the whole stage is one filter pass.
+    this.glowGroup = svg('g', { filter: 'url(#glow-stage)', class: 'stage-glow' }, root);
     for (const id of SHAPE_IDS) {
-      this.layers[id] = svg('g', { filter: 'url(#glow)', class: `layer layer-${id}` }, root);
+      this.layers[id] = svg('g', { class: `layer layer-${id}` }, this.glowGroup);
       this.pools[id] = [];
       this.counts[id] = -1;
       this.shimmer[id] = 1;
@@ -116,11 +132,13 @@ export class Stage {
     // Center: build progress + spark
     const center = svg('g', { class: 'center' }, root);
     this.arcLayer = svg('g', { transform: 'rotate(-90)' }, center);
-    const bo = svg('g', { filter: 'url(#glow)', class: 'build-outline' }, center);
+    // Glowing center pieces sit in the shared glow group (above the shapes).
+    const centerGlow = svg('g', { class: 'center-glow' }, this.glowGroup);
+    const bo = svg('g', { class: 'build-outline' }, centerGlow);
     this.buildOutline = { shape: null, el: null, g: bo };
 
     this.halo = svg('circle', { r: 20, fill: 'none', stroke: '#e8f4ff', 'stroke-width': 1, opacity: 0.4 }, center);
-    this.core = svg('circle', { r: 9, fill: '#e8f4ff', filter: 'url(#glow)' }, center);
+    this.core = svg('circle', { r: 9, fill: '#e8f4ff' }, centerGlow);
     const hit = svg('circle', { r: 44, fill: 'transparent', class: 'spark-hit' }, center);
     hit.addEventListener('pointerdown', (e) => {
       e.preventDefault();
@@ -132,7 +150,7 @@ export class Stage {
     this.hint = svg('text', { y: 82, 'text-anchor': 'middle', class: 'stage-hint' }, center);
     this.hint.textContent = 'touch the point';
 
-    this.fxLayer = svg('g', { filter: 'url(#glow)', class: 'fx' }, root);
+    this.fxLayer = svg('g', { class: 'fx' }, this.glowGroup);
 
     game.events.on('buildComplete', (e) => {
       this.ring(0, 0, 20, 140, SHAPES[e.shape].color, 0.9);
@@ -140,6 +158,14 @@ export class Stage {
     game.events.on('sell', () => {
       this.removeMode = 'dissolve';
     });
+  }
+
+  /** Power saver drops the glow filter (the most expensive thing we draw). */
+  setGlow(on: boolean): void {
+    if (on === this.glowOn) return;
+    this.glowOn = on;
+    if (on) this.glowGroup.setAttribute('filter', 'url(#glow-stage)');
+    else this.glowGroup.removeAttribute('filter');
   }
 
   frame(t: number): void {

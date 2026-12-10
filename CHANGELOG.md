@@ -3,6 +3,14 @@
 Newest first. Each entry records **what** changed and **why** (the owner's feedback),
 so future work doesn't undo deliberate decisions.
 
+## Unreleased — Power & heat
+- **The stage glow is one blur pass** (`#glow-stage`, fixed to the viewBox) instead of one filter per shape layer (~15 full-stage blurs every frame). Looks the same.
+- **Frame rate capped at 60 fps** (120 Hz ProMotion screens drew twice as often for nothing); the stage isn't drawn while the Lattice covers it.
+- Affordable Lattice nodes pulse their stroke instead of an animated `drop-shadow`.
+- **Power saver** (⚡ in the top bar, saved in settings): 30 fps, no glow, endless CSS animations stop.
+- `npm run perf` measures CPU per scenario; dev panel shows fps and JS ms per frame (`window.vertexPerf`).
+- Measured (`npm run perf`, headless, 60 fps): late-game stage ~111% → ~88% CPU, Lattice open ~118% → ~56%; power saver ~40% / ~12%. On a 120 Hz MacBook the old build also drew 2× the frames, so the real saving is larger. *Why: the owner's MacBook ran hot and macOS flagged Chrome for significant energy use.*
+
 ## Unreleased — Timed research
 - **Proving a Lattice rank takes time**, one at a time (costs up front, cancel refunds). Durations come from `economy.json` `research` (ring-based, growing per rank) or a node's `time` (discovery nodes: 6s → 120s). *Why: the owner felt upgrades had no interesting animation and wanted them constructed like shapes.*
 - Animation: filling ring, turning scaffold, the icon's outline drawing itself (a discovery's "?" fades as its shape appears), energy flowing along edges, countdown, ripple on completion. The ✳ Lattice button shows a countdown and bar; the card shows "Proving… Ns left" with a progress bar.

@@ -6,9 +6,18 @@ import { Synth } from './audio/synth';
 import { Stage } from './render/stage';
 import { UI } from './ui/ui';
 import { DevTools, devEnabled } from './dev/devtools';
+import { perf } from './perf';
 
 const AUTOSAVE_SEC = 10;
 const MAX_STEPS_PER_FRAME = 2000;
+/**
+ * Frame-rate caps. ProMotion/120 Hz displays would otherwise draw twice as
+ * often for no visible gain in a slow, drifting idle game. The small slack lets
+ * a 60 Hz display hit every vsync despite timer jitter.
+ */
+const FPS_NORMAL = 60;
+const FPS_SAVER = 30;
+const FPS_SLACK_MS = 2;
 
 const game = new Game(loadState());
 const synth = new Synth();
@@ -57,6 +66,12 @@ let acc = 0;
 let uiTimer = 0;
 
 function frame(now: number) {
+  requestAnimationFrame(frame);
+  const saver = game.state.settings.powerSaver;
+  const minGap = 1000 / (saver ? FPS_SAVER : FPS_NORMAL) - FPS_SLACK_MS;
+  if (now - last < minGap) return;
+  const work0 = performance.now();
+
   const dt = Math.min((now - last) / 1000, 0.25);
   last = now;
 
@@ -72,7 +87,10 @@ function frame(now: number) {
   }
   game.lag = game.dev.paused ? 0 : acc;
 
-  stage.frame(now / 1000);
+  // The Lattice overlay covers the stage completely: don't draw what nobody sees.
+  stage.setGlow(!saver);
+  if (document.body.classList.contains('power-saver') !== saver) document.body.classList.toggle('power-saver', saver);
+  if (!ui.lattice.isOpen) stage.frame(now / 1000);
   ui.frame();
 
   uiTimer += dt;
@@ -81,8 +99,8 @@ function frame(now: number) {
     uiTimer = 0;
   }
   synth.ambient(dt, SHAPE_IDS.filter((id) => game.state.revealed[id]).length);
-  dev?.frame(dt);
-  requestAnimationFrame(frame);
+  dev?.frame();
+  perf.frame(performance.now() - work0);
 }
 
 ui.update();
