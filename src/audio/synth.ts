@@ -110,19 +110,19 @@ export class Synth {
     this.voice(scaleFreq(10 + rnd(3)), { decay: 0.18, gain: 0.08, send: 0.4 });
   }
 
-  /** Tapping a shape on stage: tier picks register. */
+  /** Tapping a shape on stage: bigger shapes sound deeper. */
   note(tier: number): void {
-    this.voice(scaleFreq(5 + tier * 2 + rnd(3)), { type: 'triangle', decay: 0.6, gain: 0.07 });
+    this.voice(scaleFreq(14 - tier + rnd(3)), { type: 'triangle', decay: 0.6 + tier * 0.05, gain: 0.07 });
   }
 
   buildStart(tier: number): void {
-    const r = tier * 2;
+    const r = Math.max(0, 9 - tier);
     this.voice(scaleFreq(r), { type: 'triangle', decay: 0.15, gain: 0.05, send: 0.1 });
     this.voice(scaleFreq(r + 2), { type: 'triangle', decay: 0.2, gain: 0.05, when: 0.07, send: 0.1 });
   }
 
   buildComplete(tier: number): void {
-    const r = tier * 2;
+    const r = Math.max(0, 8 - tier);
     [0, 2, 5].forEach((step, i) => {
       this.voice(scaleFreq(r + step), { decay: 1.4, gain: 0.07, when: i * 0.05, send: 0.5 });
     });

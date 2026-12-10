@@ -24,6 +24,7 @@ export interface GameState {
   shapes: ShapeCounts;
   theorems: TheoremId[];
   pulseLevel: number;
+  tempoLevel: number;
   slots: SlotState[];
   revealed: Record<string, boolean>;
   stats: {
@@ -53,6 +54,7 @@ export function createInitialState(): GameState {
     shapes: zeroShapes(),
     theorems: [],
     pulseLevel: 0,
+    tempoLevel: 0,
     slots: [{ job: null, repeat: false, last: null }],
     revealed: {},
     stats: {

@@ -1,4 +1,4 @@
-import { BUILDABLE, PULSE, SHAPES, SHAPE_IDS, type ShapeId } from '../data/shapes';
+import { BUILDABLE, GROUP_NAMES, SHAPES, SHAPE_IDS, type ShapeGroup, type ShapeId } from '../data/shapes';
 import { THEOREMS, type TheoremId } from '../data/theorems';
 import * as eco from '../core/economy';
 import { fmt, fmtInt, fmtTime } from '../core/format';
@@ -72,7 +72,8 @@ export class UI {
   private cards = new Map<ShapeId, ShapeRow>();
   private pulse!: Row;
   private theorems = new Map<TheoremId, Row>();
-  private formsHead!: HTMLElement;
+  private tempo!: Row;
+  private groupHeads = new Map<ShapeGroup, { head: HTMLElement; ids: ShapeId[] }>();
   private genHead!: HTMLElement;
   private provenList!: HTMLElement;
   private slotWrap!: HTMLElement;
@@ -202,11 +203,35 @@ export class UI {
     nav.hidden = true;
     this.tabBtns.theorems.hidden = true;
 
-    // Shape rows
-    this.formsHead = h('h3', { class: 'pane-head', text: 'Forms' });
-    buildPane.append(this.formsHead);
+    // Generators (top: always relevant)
+    this.genHead = h('h3', { class: 'pane-head', text: 'Generators' });
+    buildPane.append(this.genHead);
+    this.pulse = makeRow({
+      cls: 'row-pulse',
+      icon: iconSvg('dot', 26),
+      title: 'Pulse',
+      tooltip: 'A steady rhythm that creates Dots on its own.',
+      onClick: () => this.game.buyPulse(),
+    });
+    this.tempo = makeRow({
+      cls: 'row-tempo',
+      icon: h('span', { class: 'row-glyph row-glyph-tempo', text: '♩' }),
+      title: 'Tempo',
+      tooltip: 'Quickens every build slot.',
+      onClick: () => this.game.buyTempo(),
+    });
+    buildPane.append(this.pulse.row, this.tempo.row);
+
+    // Shape rows, grouped
     for (const id of BUILDABLE) {
       const def = SHAPES[id];
+      if (!this.groupHeads.has(def.group)) {
+        const head = h('h3', { class: 'pane-head', text: GROUP_NAMES[def.group] });
+        head.hidden = true;
+        buildPane.append(head);
+        this.groupHeads.set(def.group, { head, ids: [] });
+      }
+      this.groupHeads.get(def.group)!.ids.push(id);
       const r = makeRow({
         cls: `row-shape row-${id}`,
         icon: iconSvg(id, 26),
@@ -223,18 +248,6 @@ export class UI {
       buildPane.append(r.row);
       this.cards.set(id, { ...r, chips });
     }
-
-    // Generators
-    this.genHead = h('h3', { class: 'pane-head', text: 'Generators' });
-    buildPane.append(this.genHead);
-    this.pulse = makeRow({
-      cls: 'row-pulse',
-      icon: iconSvg('dot', 26),
-      title: 'Pulse',
-      tooltip: 'A steady rhythm that creates Dots on its own.',
-      onClick: () => this.game.buyPulse(),
-    });
-    buildPane.append(this.pulse.row);
 
     // Theorems
     for (const t of THEOREMS) {
@@ -315,7 +328,7 @@ export class UI {
 
     // Shape rows
     const hasFree = this.game.freeSlot() >= 0;
-    reveal(this.formsHead, !!rv.line);
+    for (const { head, ids } of this.groupHeads.values()) reveal(head, ids.some((id) => rv[id]));
     for (const id of BUILDABLE) {
       const c = this.cards.get(id)!;
       reveal(c.row, !!rv[id]);
@@ -337,11 +350,23 @@ export class UI {
       const cost = eco.pulseCost(s);
       const rate = eco.pulseRate(s);
       setText(this.pulse.meta, `Lv ${s.pulseLevel}`);
-      setText(this.pulse.sub, `${fmt(rate)} → ${fmt(rate + PULSE.dotsPerLevel)} Dots/s`);
+      setText(this.pulse.sub, `${fmt(rate)} → ${fmt(eco.pulseRate(s, s.pulseLevel + 1))} Dots/s`);
       setText(this.pulse.cost, `${fmt(cost)} E`);
       this.pulse.cost.classList.toggle('short', s.energy < cost);
       setText(this.pulse.costSub, s.pulseLevel ? 'amplify' : 'start');
       setRowState(this.pulse.row, s.energy >= cost, false);
+    }
+
+    // Tempo
+    reveal(this.tempo.row, !!rv.tempo);
+    if (!this.tempo.row.hidden) {
+      const cost = eco.tempoCost(s);
+      setText(this.tempo.meta, `Lv ${s.tempoLevel}`);
+      setText(this.tempo.sub, `Build speed ×${eco.tempoSpeed(s).toFixed(2)} → ×${eco.tempoSpeed(s, s.tempoLevel + 1).toFixed(2)}`);
+      setText(this.tempo.cost, `${fmt(cost)} E`);
+      this.tempo.cost.classList.toggle('short', s.energy < cost);
+      setText(this.tempo.costSub, 'quicken');
+      setRowState(this.tempo.row, s.energy >= cost, false);
     }
 
     // Theorems

@@ -7,7 +7,7 @@ import { SHAPES, SHAPE_IDS, type ShapeId } from '../data/shapes';
 import type { Game } from '../core/game';
 import type { Synth } from '../audio/synth';
 import { fmt } from '../core/format';
-import { drawShape, hexA, outline, svg } from './geometry';
+import { drawShape, hexA, is3D, outline, svg, update3D } from './geometry';
 
 interface Vec {
   x: number;
@@ -57,7 +57,9 @@ interface Fx {
   r1: number;
 }
 
-const SIZE: Record<ShapeId, number> = { dot: 16, line: 17, triangle: 19, square: 16 };
+/** Orbits are slightly elliptical to use the wide stage. */
+const STRETCH_X = 1.12;
+const STRETCH_Y = 0.86;
 const TAU = Math.PI * 2;
 
 const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -67,7 +69,6 @@ const lerp = (a: number, b: number, k: number) => a + (b - a) * k;
 
 export class Stage {
   private layers = {} as Record<ShapeId, SVGGElement>;
-  private guides = {} as Record<ShapeId, SVGCircleElement>;
   private pools = {} as Record<ShapeId, Vis[]>;
   private counts = {} as Record<ShapeId, number>;
   private shimmer = {} as Record<ShapeId, number>;
@@ -103,15 +104,6 @@ export class Stage {
     svg('stop', { offset: '0%', 'stop-color': '#121626', 'stop-opacity': 1 }, grad);
     svg('stop', { offset: '100%', 'stop-color': '#07080c', 'stop-opacity': 0 }, grad);
     svg('circle', { r: 420, fill: 'url(#vignette)' }, root);
-
-    const guideLayer = svg('g', { class: 'guides' }, root);
-    for (const id of SHAPE_IDS) {
-      this.guides[id] = svg(
-        'circle',
-        { r: (SHAPES[id].orbit[0] + SHAPES[id].orbit[1]) / 2, fill: 'none', stroke: SHAPES[id].color, class: 'guide' },
-        guideLayer,
-      );
-    }
 
     // Dots at the back, inner (higher-tier) shapes on top.
     for (const id of SHAPE_IDS) {
@@ -153,10 +145,8 @@ export class Stage {
   frame(t: number): void {
     const dt = Math.min(0.1, t - this.lastT || 0.016);
     this.lastT = t;
-    const s = this.game.state;
 
     for (const id of SHAPE_IDS) {
-      this.guides[id].classList.toggle('on', !!s.revealed[id] || s.shapes[id] >= 1);
       this.sync(id, t, dt);
       this.place(id, t);
     }
@@ -245,8 +235,9 @@ export class Stage {
   }
 
   private spawn(id: ShapeId, t: number, birth: Birth): Vis {
-    const g = drawShape(id, SIZE[id], this.layers[id]);
-    svg('circle', { r: id === 'dot' ? 12 : SIZE[id] + 6, fill: 'transparent' }, g);
+    const size = SHAPES[id].size;
+    const g = drawShape(id, size, this.layers[id]);
+    svg('circle', { r: id === 'dot' ? 12 : size + 6, fill: 'transparent' }, g);
     g.setAttribute('opacity', '0');
     const dir = Math.random() < 0.5 ? -1 : 1;
     const sp = 0.8 + Math.random() * 0.4;
@@ -307,8 +298,8 @@ export class Stage {
       // Dots drift both ways; other shapes share a flow direction with varied speed.
       const ang = a + t * def.orbitSpeed * sp * (id === 'dot' ? dir : 1);
       v.ang = ang;
-      const x = Math.cos(ang) * rad;
-      const y = Math.sin(ang) * rad * 0.9;
+      const x = Math.cos(ang) * rad * STRETCH_X;
+      const y = Math.sin(ang) * rad * STRETCH_Y;
       let rot = 0;
       let opacity = 1;
       switch (id) {
@@ -321,9 +312,18 @@ export class Stage {
         case 'triangle':
           rot = t * 18 * dir * sp + (p * 180) / Math.PI;
           break;
-        case 'square':
-          rot = -t * 14 * dir * sp + (p * 180) / Math.PI;
+        case 'circle':
+          // the radius sweeps like a clock hand
+          rot = t * 40 * sp * dir + (p * 180) / Math.PI;
           break;
+        default:
+          if (is3D(id)) {
+            // Tumble in 3D instead of spinning flat.
+            update3D(v.g, id, def.size, t * 0.35 * sp + p, t * 0.5 * dir * sp + p * 2);
+          } else {
+            // Polygons: slower spin for more sides.
+            rot = ((t * 60 * dir * sp) / def.tier + (p * 180) / Math.PI) % 360;
+          }
       }
 
       const age = t - v.born;

@@ -9,6 +9,8 @@ npm install
 npm run dev        # http://localhost:5173 (dev mode on automatically)
 npm run build      # production build -> dist/
 npm run typecheck
+npm run sim        # balance simulator: a bot plays headlessly and prints a timeline
+npm run sim -- --hours 6 --verbose
 ```
 
 ## Dev mode
@@ -34,6 +36,8 @@ src/
   ui/      HUD, inventory, constructor, tabs
   audio/   Web Audio synth (procedural, pentatonic)
   dev/     dev tools panel
+scripts/
+  sim.ts   balance simulator
 ```
 
 See `GAME_DESIGN.md` for the design.

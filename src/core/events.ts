@@ -11,6 +11,7 @@ export type GameEvents = {
   sell: { shape: ShapeId; amount: number; gain: number };
   theorem: { id: TheoremId };
   pulse: { level: number };
+  tempo: { level: number };
   reveal: { key: string; message?: string };
   fail: { reason: string };
 };

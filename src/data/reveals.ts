@@ -1,4 +1,5 @@
 import type { GameState } from '../core/state';
+import { BUILDABLE, SHAPES, type ShapeId } from './shapes';
 
 /**
  * Gradual reveal rules. Once revealed, a key stays revealed forever.
@@ -10,9 +11,19 @@ export interface RevealRule {
   message?: string;
 }
 
+/** A shape is revealed once every ingredient has been made at least once. */
+function shapeRule(id: ShapeId): RevealRule {
+  const recipe = Object.entries(SHAPES[id].recipe) as [ShapeId, number][];
+  return {
+    key: id,
+    when: (s) => recipe.every(([k, n]) => s.stats.built[k] >= (k === 'dot' ? n : 1)),
+    message: `New form: ${SHAPES[id].name}`,
+  };
+}
+
 export const REVEALS: RevealRule[] = [
   { key: 'dot', when: (s) => s.stats.built.dot >= 1 },
-  { key: 'energy', when: (s) => s.energy >= 0.5 },
+  { key: 'energy', when: (s) => s.energy >= 0.3 },
   {
     key: 'line',
     when: (s) => s.stats.built.dot >= 2,
@@ -23,24 +34,31 @@ export const REVEALS: RevealRule[] = [
     when: (s) => s.stats.built.line >= 2,
     message: 'Pulse — dots without clicking',
   },
-  {
-    key: 'triangle',
-    when: (s) => s.stats.built.line >= 3,
-    message: 'New form: Triangle',
-  },
+  ...BUILDABLE.filter((id) => id !== 'line' && id !== 'sphere').map(shapeRule),
   {
     key: 'sell',
     when: (s) => s.stats.built.triangle >= 1,
     message: 'Shapes can be dissolved into Insight ◇',
   },
   {
-    key: 'square',
-    when: (s) => s.stats.built.triangle >= 2,
-    message: 'New form: Square',
-  },
-  {
     key: 'theorems',
     when: (s) => s.stats.insightEarned > 0,
     message: 'Theorems can now be proven',
+  },
+  {
+    key: 'tempo',
+    when: (s) => s.stats.built.square >= 1,
+    message: 'Tempo — quicken the Constructor',
+  },
+  {
+    // The final goal is shown early so the player has something to aim at.
+    key: 'sphere',
+    when: (s) => s.stats.built.tetrahedron >= 1,
+    message: 'A final form is sensed: the Sphere',
+  },
+  {
+    key: 'complete',
+    when: (s) => s.stats.built.sphere >= 1,
+    message: '✦ The Perfect Sphere is complete ✦',
   },
 ];

@@ -169,11 +169,29 @@ Rule: a recipe is revealed when the player owns at least 1 of its ingredients, o
 - [ ] Pause when hidden, autosave
 
 ## 14. Current Decisions (provisional, may change)
-- Second currency: **Insight ◇**
-- Higher shapes do **not** generate lower shapes yet (to test later)
-- End goal placeholder: **The Perfect Sphere**
-- Build times: Line 2s, Triangle 5s, Square 12s
-- Prototype numbers: Dot 0.2 E/s · Line 5E, 1.2 E/s · Triangle 40E, 7 E/s · Square 350E, 45 E/s
-- Sell values: Line ◇1 · Triangle ◇4 · Square ◇12 (Dots cannot be sold)
-- Tapping a shape on the stage gives 1 second of its output (×3 with Resonance)
-- Dev mode for testing: time skip, speed, instant builds, resources, reveal all
+- Second currency: **Insight ◇** (from selling shapes)
+- **Dots produce no Energy.** They are pure material. Each spark gives 1 Dot + Energy (1 + 2% of income)
+- Higher shapes do **not** generate lower shapes (not tested yet)
+- **End goal: the Sphere** = Circle + one of each Platonic solid (revealed after the first Tetrahedron)
+- 13 shapes in 4 groups: Origin (Dot) · Plane (Line…Hexagon) · Solids (5 Platonic) · Limits (Circle, Sphere)
+- Generators (Energy sinks): **Pulse** (auto Dots), **Tempo** (+10% build speed per level)
+- 17 Theorems; 4 of them add build slots (max 5)
+- All balance numbers live in `src/data/shapes.ts` and `src/data/theorems.ts`
+
+## 15. Balance Targets & Simulation
+`npm run sim` runs a bot (an efficient active player) on the real game logic and prints a timeline.
+
+Current results for the bot (a human is probably ~1.5–2× slower):
+| Milestone | Bot time |
+|---|---|
+| Triangle | ~40s |
+| Square | ~1.5m |
+| Hexagon | ~6m |
+| Cube | ~14m |
+| Icosahedron | ~32m |
+| Dodecahedron | ~42m |
+| Circle | ~53m |
+| **Sphere (end)** | **~66m** |
+
+Scarcity metrics: slots wait on Energy ~20% of the time; average banked Energy is ~2.5 min of income.
+Insight is always nearly spent, and the last Theorems are hard to reach.

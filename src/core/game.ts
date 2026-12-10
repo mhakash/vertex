@@ -31,6 +31,9 @@ export class Game {
     const n = eco.sparkAmount(s);
     s.shapes.dot += n;
     s.stats.built.dot += n;
+    const e = eco.sparkEnergy(s);
+    s.energy += e;
+    s.stats.energyEarned += e;
     s.stats.clicks++;
     this.events.emit('spark', { amount: n });
     this.checkReveals();
@@ -143,6 +146,19 @@ export class Game {
     s.energy -= cost;
     s.pulseLevel++;
     this.events.emit('pulse', { level: s.pulseLevel });
+    return true;
+  }
+
+  buyTempo(): boolean {
+    const s = this.state;
+    const cost = eco.tempoCost(s);
+    if (s.energy < cost) {
+      this.events.emit('fail', { reason: 'Not enough Energy' });
+      return false;
+    }
+    s.energy -= cost;
+    s.tempoLevel++;
+    this.events.emit('tempo', { level: s.tempoLevel });
     return true;
   }
 
