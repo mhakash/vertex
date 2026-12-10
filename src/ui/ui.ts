@@ -143,6 +143,7 @@ export class UI {
     const syncPower = () => power.classList.toggle('off', !game.state.settings.powerSaver);
     power.addEventListener('click', () => {
       game.state.settings.powerSaver = !game.state.settings.powerSaver;
+      game.state.settings.powerSaverChosen = true;
       syncPower();
     });
     syncPower();

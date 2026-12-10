@@ -197,4 +197,4 @@ A bot that plays efficiently and actively. A human is probably ~1.5–2× slower
 
 ## 11. Tech
 Vite + TypeScript, vanilla DOM + SVG, no framework. Fixed 20 Hz logic tick + rAF rendering.
-localStorage save (key `vertex.save.v5`, autosave every 10s). See `AGENTS.md` for architecture.
+localStorage save (key `vertex.save.v5`, autosave every 10s). See `docs/architecture.md`.

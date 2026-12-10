@@ -20,6 +20,10 @@ const FPS_SAVER = 30;
 const FPS_SLACK_MS = 2;
 
 const game = new Game(loadState());
+// Phones and tablets run hot and on battery: power saver is on until the player picks for themselves.
+if (!game.state.settings.powerSaverChosen && window.matchMedia('(pointer: coarse)').matches) {
+  game.state.settings.powerSaver = true;
+}
 const synth = new Synth();
 synth.muted = game.state.settings.muted;
 synth.ambientOn = game.state.settings.ambient;

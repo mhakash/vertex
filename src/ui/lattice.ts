@@ -1,7 +1,7 @@
 /**
  * The Lattice — skill tree view (full-screen overlay).
  *
- * Camera: drag (mouse or touch) to pan; WASD / arrow keys also pan smoothly,
+ * Camera: drag (mouse or touch) to pan, pinch to zoom on touch; WASD / arrow keys also pan smoothly,
  * the wheel zooms toward the cursor, Space recenters.
  * The detail card is anchored next to the selected node and follows it.
  */
@@ -90,6 +90,8 @@ export class Lattice {
   private view = { x: 0, y: 0, k: 1 };
   private target = { x: 0, y: 0, k: 1 };
   private keys = new Set<string>();
+  /** Two fingers are down: the camera follows them directly; hold the sharpening repaint. */
+  private pinching = false;
   /** Current key-pan velocity (px/s); eases toward the held direction over CAM.keyRamp. */
   private keyVel = { x: 0, y: 0 };
   private raf = 0;
@@ -129,7 +131,7 @@ export class Lattice {
         class: 'lattice-hint',
         text: finePointer()
           ? 'drag or WASD / arrows to move · scroll to zoom · Space to recenter · L / Esc to close'
-          : 'drag to move · tap a node for details',
+          : 'drag to move · pinch to zoom · tap a node for details',
       }),
     ]);
     const close = h('button', { class: 'icon-btn lattice-close', text: '✕', title: 'Close (Esc)' });
@@ -339,15 +341,66 @@ export class Lattice {
   // ───────────────────────── input ─────────────────────────
 
   private bindInput(): void {
+    // Every pointer currently down on the tree (touch can have several).
+    const pts = new Map<number, { x: number; y: number }>();
     let down: { id: number; x: number; y: number; vx: number; vy: number } | null = null;
     let moved = false;
+    /** Two-finger pinch: start distance, the world point under the start midpoint, start zoom. */
+    let pinch: { d0: number; k0: number; wx: number; wy: number } | null = null;
+
+    const two = () => {
+      const [a, b] = [...pts.values()];
+      const r = this.box;
+      return {
+        d: Math.max(1, Math.hypot(b.x - a.x, b.y - a.y)),
+        // Midpoint relative to the overlay center (the camera's origin).
+        mx: (a.x + b.x) / 2 - r.left - r.width / 2,
+        my: (a.y + b.y) / 2 - r.top - r.height / 2,
+      };
+    };
+    const startPinch = () => {
+      const { d, mx, my } = two();
+      const t = this.target;
+      pinch = { d0: d, k0: t.k, wx: (mx - t.x) / t.k, wy: (my - t.y) / t.k };
+      this.pinching = true;
+    };
+    /** Resume a one-finger drag from wherever pointer `id` is now (after a pinch). */
+    const dragFrom = (id: number) => {
+      const p = pts.get(id)!;
+      down = { id, x: p.x, y: p.y, vx: this.target.x, vy: this.target.y };
+    };
 
     this.pan.addEventListener('pointerdown', (e) => {
-      down = { id: e.pointerId, x: e.clientX, y: e.clientY, vx: this.target.x, vy: this.target.y };
-      moved = false;
-      this.pan.setPointerCapture(e.pointerId);
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      try {
+        this.pan.setPointerCapture(e.pointerId);
+      } catch {
+        /* pointer already gone; tracking still works without capture */
+      }
+      if (pts.size === 1) {
+        down = { id: e.pointerId, x: e.clientX, y: e.clientY, vx: this.target.x, vy: this.target.y };
+        moved = false;
+      } else if (pts.size === 2) {
+        // A second finger turns the drag into a pinch; no tap will fire after this.
+        moved = true;
+        down = null;
+        startPinch();
+      }
     });
     this.pan.addEventListener('pointermove', (e) => {
+      const p = pts.get(e.pointerId);
+      if (!p) return;
+      p.x = e.clientX;
+      p.y = e.clientY;
+      if (pinch && pts.size >= 2) {
+        const { d, mx, my } = two();
+        const k = Math.min(CAM.maxZoom, Math.max(CAM.minZoom, (pinch.k0 * d) / pinch.d0));
+        // Keep the world point that started under the fingers under them (zoom + pan together).
+        this.target = { x: mx - pinch.wx * k, y: my - pinch.wy * k, k };
+        this.view = { ...this.target };
+        this.applyView();
+        return;
+      }
       if (!down || down.id !== e.pointerId) return;
       const dx = e.clientX - down.x;
       const dy = e.clientY - down.y;
@@ -358,16 +411,28 @@ export class Lattice {
         this.applyView();
       }
     });
-    this.pan.addEventListener('pointerup', (e) => {
+    const lift = (e: PointerEvent, cancel: boolean) => {
+      if (!pts.delete(e.pointerId)) return;
+      if (pinch) {
+        if (pts.size >= 2) startPinch(); // a third finger lifted: re-anchor on the remaining two
+        else {
+          pinch = null;
+          this.pinching = false;
+          if (pts.size === 1) dragFrom(pts.keys().next().value!);
+          else down = null;
+        }
+        return;
+      }
       if (!down || down.id !== e.pointerId) return;
       down = null;
-      if (moved) return;
+      if (moved || cancel) return;
       // A click/tap: find the node under the pointer.
       const target = document.elementFromPoint(e.clientX, e.clientY)?.closest('[data-node]');
       const id = target?.getAttribute('data-node') ?? null;
       this.select(id && this.views.get(id)?.g.classList.contains('open') ? id : null);
-    });
-    this.pan.addEventListener('pointercancel', () => (down = null));
+    };
+    this.pan.addEventListener('pointerup', (e) => lift(e, false));
+    this.pan.addEventListener('pointercancel', (e) => lift(e, true));
     this.pan.addEventListener(
       'wheel',
       (e) => {
@@ -451,6 +516,8 @@ export class Lattice {
 
   /** Once a zoom has settled, redraw the tree at the new scale (one repaint) so it's sharp. */
   private sharpen(): void {
+    // Not mid-pinch: the view tracks the fingers exactly, so it reads as "settled" every frame.
+    if (this.pinching) return;
     if (Math.abs(this.view.k - this.rasterK) < 0.02) return;
     this.setRaster(this.view.k);
     this.applyView();

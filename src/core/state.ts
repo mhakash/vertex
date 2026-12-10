@@ -55,6 +55,8 @@ export interface GameState {
     ambient: boolean;
     /** Lower frame rate and no glow, for laptops on battery. */
     powerSaver: boolean;
+    /** The player has pressed the power-saver button; until then touch devices default it on. */
+    powerSaverChosen?: boolean;
   };
 }
 

@@ -41,7 +41,7 @@ Under `npm run dev`, Vite reloads the page when a file is saved.
 
 `groups` names the menu sections. `shapes` lists every shape **in tier order** (the order
 is used for menus, unlocks and the sim's goals). The 13 ids are fixed in code because
-each has its own geometry; to add a shape, see AGENTS.md → "Add a shape".
+each has its own geometry; to add a shape, see docs/stage.md → "Add a shape".
 
 | Field | Meaning |
 | --- | --- |
@@ -96,7 +96,7 @@ Effect kinds (per rank):
 | `unlock` | `feature` (`repeat`) | unlocks repeat builds (⟲) |
 | `discover` | `shape` | makes a sensed shape known: named and buildable. Needs `maxRank: 1`; one node per shape |
 
-New effect kinds need code; see AGENTS.md → "The Lattice".
+New effect kinds need code; see docs/lattice.md → "Effects".
 
 Discovery: a shape that some node `discover`s stays an "Unknown form" (shown as "?", not buildable) after it's
 sensed, until that node is proven. Give discovery nodes `revealKey` = the shape id so they appear when it's sensed.

@@ -18,7 +18,7 @@ npm run smoke      # browser smoke test (needs Google Chrome) → screenshots in
 
 ## Controls
 - Click the central point to create Dots. Build shapes from the menu on the right.
-- **L**: open the Lattice (skill tree). Drag to pan, scroll to zoom, Esc to close.
+- **L**: open the Lattice (skill tree). Drag to pan, scroll or pinch to zoom, Esc to close.
 - Inventory sell buttons: click = 1, Shift = 10, Alt = all.
 - ∿ toggles the ambient music, ♪ mutes everything.
 
@@ -28,7 +28,7 @@ Press **`** (backtick) or click **DEV**: time speed/skip, instant builds, add re
 max the Lattice, save export/import, reset. In the console: `vertex.state`, `vertex.game`, `vertex.skip(seconds)`.
 
 ## Docs
-- [AGENTS.md](./AGENTS.md): architecture, conventions, workflows, pitfalls (start here if you're developing)
+- [AGENTS.md](./AGENTS.md): start here if you're developing (links to `docs/`)
 - [GAME_DESIGN.md](./GAME_DESIGN.md): the game as it is now
 - [ROADMAP.md](./ROADMAP.md): what's next
 - [CHANGELOG.md](./CHANGELOG.md): history and the reasons behind changes
