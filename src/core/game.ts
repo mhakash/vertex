@@ -86,7 +86,7 @@ export class Game {
       paidShapes: consumed,
     };
     slot.last = id;
-    this.events.emit('buildStart', { shape: id, slot: i, consumed });
+    this.events.emit('buildStart', { shape: id, slot: i, consumed, auto });
     return true;
   }
 

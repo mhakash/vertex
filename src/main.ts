@@ -20,7 +20,7 @@ const ui = new UI(game, synth);
 const dev = devEnabled() ? new DevTools(game) : null;
 
 // ── Sound bindings ──
-game.events.on('buildStart', (e) => synth.buildStart(SHAPES[e.shape].tier));
+game.events.on('buildStart', (e) => !e.auto && synth.buildStart(SHAPES[e.shape].tier));
 game.events.on('buildComplete', (e) => synth.buildComplete(SHAPES[e.shape].tier));
 game.events.on('sell', () => synth.sell());
 game.events.on('theorem', () => synth.theorem());

@@ -5,7 +5,7 @@ import type { ShapeCounts } from './state';
 export type GameEvents = {
   spark: { amount: number };
   tap: { shape: ShapeId; gain: number };
-  buildStart: { shape: ShapeId; slot: number; consumed: Partial<ShapeCounts> };
+  buildStart: { shape: ShapeId; slot: number; consumed: Partial<ShapeCounts>; auto: boolean };
   buildComplete: { shape: ShapeId; slot: number };
   buildCancel: { slot: number };
   sell: { shape: ShapeId; amount: number; gain: number };
