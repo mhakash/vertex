@@ -125,6 +125,8 @@ try {
     Object.assign(v.state.shapes, {
       dot: 300, line: 60, triangle: 40, square: 20, pentagon: 12, hexagon: 10, tetrahedron: 8,
       cube: 6, octahedron: 5, icosahedron: 4, dodecahedron: 3, circle: 3, sphere: 1,
+      golden_spiral: 3, penrose: 2, koch: 2, sierpinski: 2, mandelbrot: 1,
+      tesseract: 2, cell24: 1, cell600: 1, hypersphere: 1,
     });
     v.state.energy = 1e7;
   });

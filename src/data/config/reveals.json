@@ -18,6 +18,16 @@
     {"key": "icosahedron", "when": {"built": {"octahedron": 2}}, "message": "An unknown form stirs (Lattice)"},
     {"key": "dodecahedron", "when": {"built": {"icosahedron": 1, "pentagon": 15}}, "message": "An unknown form stirs (Lattice)"},
     {"key": "circle", "when": {"built": {"dodecahedron": 1}}, "message": "An unknown form stirs (Lattice)"},
-    {"key": "complete", "when": {"built": {"sphere": 1}}, "message": "✦ The Perfect Sphere is complete ✦"}
+    {"key": "complete", "when": {"built": {"sphere": 1}}, "message": "✦ The Perfect Sphere is complete ✦ … and yet, something lies beyond"},
+    {"key": "golden_spiral", "when": {"built": {"sphere": 1}}, "message": "A pattern begins to unfold (Lattice)"},
+    {"key": "penrose", "when": {"built": {"golden_spiral": 2}}, "message": "An unknown form stirs (Lattice)"},
+    {"key": "koch", "when": {"built": {"penrose": 1}}, "message": "An edge that never ends… (Lattice)"},
+    {"key": "sierpinski", "when": {"built": {"koch": 2}}, "message": "An unknown form stirs (Lattice)"},
+    {"key": "mandelbrot", "when": {"built": {"sierpinski": 1}}, "message": "An unknown form stirs (Lattice)"},
+    {"key": "tesseract", "when": {"built": {"mandelbrot": 1}}, "message": "Something wants to leave space itself… (Lattice)"},
+    {"key": "hypersphere", "when": {"built": {"tesseract": 1}}, "message": "A truly final form is sensed, very far away"},
+    {"key": "cell24", "when": {"built": {"tesseract": 2}}, "message": "An unknown form stirs (Lattice)"},
+    {"key": "cell600", "when": {"built": {"cell24": 2}}, "message": "An unknown form stirs (Lattice)"},
+    {"key": "transcendence", "when": {"built": {"hypersphere": 1}}, "message": "✦ The Hypersphere is complete — every dimension, made one ✦"}
   ]
 }

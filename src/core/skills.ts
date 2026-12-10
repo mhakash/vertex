@@ -3,7 +3,7 @@
  */
 import { DISCOVERED_BY, SKILLS, SKILL_MAP, discoveryOf, type Effect, type ProdTarget, type SkillNode } from '../data/skills';
 import { RULES } from '../data/rules';
-import { SHAPES, type ShapeId } from '../data/shapes';
+import { GROUP_NAMES, GROUPS, SHAPES, type ShapeGroup, type ShapeId } from '../data/shapes';
 import type { GameState, ShapeCounts } from './state';
 
 export interface Mods {
@@ -203,8 +203,8 @@ const pct = (v: number) => `${Math.round(v * 1000) / 10}%`;
 function targetName(t: ProdTarget): string {
   if (t === 'all') return 'All shapes';
   if (t === 'plane') return 'Flat shapes';
-  if (t === 'solid') return 'Solids';
-  return SHAPES[t].plural;
+  if ((GROUPS as readonly string[]).includes(t)) return GROUP_NAMES[t as ShapeGroup];
+  return SHAPES[t as ShapeId].plural;
 }
 
 /** Human-readable effect at a given number of ranks (pass the state to name discovered shapes). */

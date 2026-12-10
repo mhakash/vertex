@@ -11,7 +11,7 @@ move it to `CHANGELOG.md`.
 ## Ideas for longevity (not started)
 - **Resonance events:** a glowing shape occasionally drifts across the stage; tapping it gives a temporary boost. Rewards attention.
 - **Codex:** a collection of every shape, node and secret discovered, with real mathematical notes. Completing pages gives small bonuses.
-- **After the Sphere (no prestige):** new outer Lattice rings or branches: **4D** (Tesseract, 24-cell, 600-cell) and **Fractals** (Sierpiński, Koch, Mandelbrot). Needs new shapes, recipes and visuals.
+- **After the Hypersphere:** more 4D shapes (16-cell, 120-cell, 5-cell) or more fractals (Menger sponge, dragon curve) as optional extras.
 - **Shape variants:** a rare chance for a build to come out "golden" (golden triangle or rectangle) with higher output; used in special nodes or sold for more.
 - **Build queue / production plans:** a small queue per slot; saved "recipe plans" (e.g. a Hexagon chain) so automation becomes a puzzle of setting up production lines.
 - **Reserves:** "keep at least N" per shape for repeat builds and auto-sell.
@@ -19,8 +19,9 @@ move it to `CHANGELOG.md`.
 
 ## Open questions
 - Should higher shapes also *generate* lower shapes (e.g. Triangle → Lines/s)? Not tested yet.
-- What, exactly, is the end after the Sphere? Currently the game continues with endless Lattice nodes.
-- How many Lattice nodes should show at once? (A full tree has 53 nodes; fog of war keeps it manageable.)
+- After the Hypersphere the game continues with endless Lattice nodes. Is a closing moment (credits, a final animation) wanted?
+- How many Lattice nodes should show at once? (A full tree has 71 nodes; fog of war keeps it manageable.)
+- Playtest the new pace: does the 2h–7h stretch (bot time) feel like steady discovery, or do the steep ranks feel like a wall?
 - Mobile layout: the stage, Lattice and menu work on narrow screens, but haven't been designed for touch.
 
 ## Tech debt / polish

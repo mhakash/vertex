@@ -50,7 +50,7 @@ each has its own geometry; to add a shape, see AGENTS.md → "Add a shape".
 | `buildTime` | seconds per build in one slot, before speed bonuses |
 | `production` | Energy/s per unit owned (Dots must stay 0: piles of Dots made Energy unlimited) |
 | `sellValue` | Insight per unit dissolved (0 = can't be sold) |
-| `group` | `origin`, `plane`, `solid` or `limit` (Lattice bonuses target groups) |
+| `group` | `origin`, `plane`, `solid`, `limit`, `pattern`, `fractal` or `hyper` (Lattice bonuses target groups; keep a group's shapes next to each other in the list, the build menu adds a heading at each group's first shape) |
 | `color`, `size` | stage drawing |
 | `displayCap` | max instances drawn on the stage (more are recycled) |
 | `orbit`, `orbitSpeed` | stage orbit band `[inner, outer]` radius, and rad/s (sign = direction) |
@@ -81,7 +81,7 @@ Effect kinds (per rank):
 
 | `kind` | Fields | Effect |
 | --- | --- | --- |
-| `prod` | `target`, `pct` | +pct Energy output; target = a shape id, `all`, `plane` or `solid` |
+| `prod` | `target`, `pct` | +pct Energy output; target = a shape id, `all` or a group (`plane`, `solid`, `pattern`, `fractal`, `hyper`, …) |
 | `synergy` | `target` (`solid`/`all`), `pct` | +pct output per distinct shape type owned in that group |
 | `buildSpeed` | `pct` | +pct build speed |
 | `slots` | `n` | +n build slots |

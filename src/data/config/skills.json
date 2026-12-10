@@ -21,7 +21,7 @@
       "maxRank": 4,
       "icon": "dot",
       "effects": [{"kind": "sparkDots", "n": 1}],
-      "cost": {"energy": [8, 3]}
+      "cost": {"energy": [8, 5.25]}
     },
     {
       "id": "rhythm",
@@ -34,7 +34,7 @@
       "maxRank": 5,
       "icon": "♩",
       "effects": [{"kind": "pulse", "pct": 0.2}],
-      "cost": {"energy": [60, 2.2], "shapes": {"dot": [20, 1.6]}}
+      "cost": {"energy": [60, 3.85], "shapes": {"dot": [20, 2]}}
     },
     {
       "id": "resonance",
@@ -47,7 +47,7 @@
       "maxRank": 5,
       "icon": "≋",
       "effects": [{"kind": "tap", "pct": 0.5}],
-      "cost": {"energy": [25, 2.2], "shapes": {"line": [2, 1.5]}}
+      "cost": {"energy": [25, 3.85], "shapes": {"line": [2, 1.9]}}
     },
     {
       "id": "fibonacci",
@@ -60,7 +60,7 @@
       "maxRank": 5,
       "icon": "𝑓",
       "effects": [{"kind": "pulse", "pct": 0.3}],
-      "cost": {"energy": [500, 2.6], "insight": [4, 1.8], "shapes": {"pentagon": [1, 1.5]}}
+      "cost": {"energy": [500, 4.55], "insight": [4, 2.4], "shapes": {"pentagon": [1, 1.9]}}
     },
     {
       "id": "static_charge",
@@ -73,7 +73,7 @@
       "maxRank": 5,
       "icon": "⚡",
       "effects": [{"kind": "sparkEnergy", "pct": 0.01}],
-      "cost": {"energy": [150, 2.5], "shapes": {"triangle": [1, 1.6]}}
+      "cost": {"energy": [150, 4.38], "shapes": {"triangle": [1, 2]}}
     },
     {
       "id": "harmonics",
@@ -86,7 +86,7 @@
       "maxRank": 5,
       "icon": "∿",
       "effects": [{"kind": "tap", "pct": 1}, {"kind": "sparkEnergy", "pct": 0.01}],
-      "cost": {"energy": [8000, 2.4], "insight": [15, 1.7], "shapes": {"hexagon": [1, 1.5]}}
+      "cost": {"energy": [8000, 4.2], "insight": [15, 2.3], "shapes": {"hexagon": [1, 1.9]}}
     },
     {
       "id": "zeno",
@@ -99,7 +99,7 @@
       "maxRank": 0,
       "icon": "∞",
       "effects": [{"kind": "pulse", "pct": 0.1}],
-      "cost": {"energy": [100000, 1.8], "insight": [20, 1.4]}
+      "cost": {"energy": [100000, 2.3], "insight": [20, 1.6]}
     },
     {
       "id": "automaton",
@@ -125,7 +125,7 @@
       "maxRank": 5,
       "icon": "⊹",
       "effects": [{"kind": "buildSpeed", "pct": 0.08}],
-      "cost": {"energy": [80, 2.2], "shapes": {"line": [3, 1.5]}}
+      "cost": {"energy": [80, 3.85], "shapes": {"line": [3, 1.9]}}
     },
     {
       "id": "parallel",
@@ -151,7 +151,7 @@
       "maxRank": 5,
       "icon": "triangle",
       "effects": [{"kind": "buildSpeed", "pct": 0.08}],
-      "cost": {"energy": [1500, 2.3], "insight": [4, 1.6], "shapes": {"square": [1, 1.6]}}
+      "cost": {"energy": [1500, 4.02], "insight": [4, 2.2], "shapes": {"square": [1, 2]}}
     },
     {
       "id": "tessellation",
@@ -177,7 +177,7 @@
       "maxRank": 5,
       "icon": "∫",
       "effects": [{"kind": "buildSpeed", "pct": 0.1}],
-      "cost": {"energy": [60000, 2.4], "insight": [30, 1.7], "shapes": {"tetrahedron": [1, 1.6]}}
+      "cost": {"energy": [60000, 4.2], "insight": [30, 2.3], "shapes": {"tetrahedron": [1, 2]}}
     },
     {
       "id": "symmetry",
@@ -203,7 +203,7 @@
       "maxRank": 0,
       "icon": "∞",
       "effects": [{"kind": "buildSpeed", "pct": 0.04}],
-      "cost": {"energy": [300000, 1.7], "insight": [40, 1.4]}
+      "cost": {"energy": [300000, 2.2], "insight": [40, 1.6]}
     },
     {
       "id": "plato_ideal",
@@ -229,7 +229,7 @@
       "maxRank": 5,
       "icon": "line",
       "effects": [{"kind": "prod", "target": "line", "pct": 0.3}],
-      "cost": {"energy": [15, 2.1], "shapes": {"line": [2, 1.5]}}
+      "cost": {"energy": [15, 3.68], "shapes": {"line": [2, 1.9]}}
     },
     {
       "id": "pythagoras",
@@ -242,7 +242,7 @@
       "maxRank": 5,
       "icon": "triangle",
       "effects": [{"kind": "prod", "target": "triangle", "pct": 0.3}],
-      "cost": {"energy": [120, 2.2], "insight": [1, 2], "shapes": {"triangle": [1, 1.5]}}
+      "cost": {"energy": [120, 3.85], "insight": [1, 2.6], "shapes": {"triangle": [1, 1.9]}}
     },
     {
       "id": "descartes",
@@ -255,7 +255,7 @@
       "maxRank": 5,
       "icon": "square",
       "effects": [{"kind": "prod", "target": "square", "pct": 0.3}],
-      "cost": {"energy": [800, 2.3], "insight": [3, 1.8], "shapes": {"square": [1, 1.5]}}
+      "cost": {"energy": [800, 4.02], "insight": [3, 2.4], "shapes": {"square": [1, 1.9]}}
     },
     {
       "id": "thales",
@@ -268,7 +268,7 @@
       "maxRank": 5,
       "icon": "◠",
       "effects": [{"kind": "energyCost", "target": "plane", "pct": 0.06}],
-      "cost": {"energy": [600, 2.4], "insight": [3, 1.8], "shapes": {"triangle": [2, 1.5]}}
+      "cost": {"energy": [600, 4.2], "insight": [3, 2.4], "shapes": {"triangle": [2, 1.9]}}
     },
     {
       "id": "golden_ratio",
@@ -284,7 +284,7 @@
         {"kind": "prod", "target": "pentagon", "pct": 0.3},
         {"kind": "prod", "target": "dodecahedron", "pct": 0.1}
       ],
-      "cost": {"energy": [5000, 2.3], "insight": [8, 1.8], "shapes": {"pentagon": [1, 1.5]}}
+      "cost": {"energy": [5000, 4.02], "insight": [8, 2.4], "shapes": {"pentagon": [1, 1.9]}}
     },
     {
       "id": "honeycomb",
@@ -297,7 +297,7 @@
       "maxRank": 5,
       "icon": "hexagon",
       "effects": [{"kind": "prod", "target": "hexagon", "pct": 0.3}],
-      "cost": {"energy": [12000, 2.3], "insight": [10, 1.8], "shapes": {"hexagon": [1, 1.5]}}
+      "cost": {"energy": [12000, 4.02], "insight": [10, 2.4], "shapes": {"hexagon": [1, 1.9]}}
     },
     {
       "id": "wallpaper",
@@ -310,7 +310,7 @@
       "maxRank": 5,
       "icon": "▦",
       "effects": [{"kind": "prod", "target": "plane", "pct": 0.1}],
-      "cost": {"energy": [20000, 2.4], "insight": [15, 1.8], "shapes": {"square": [2, 1.5]}}
+      "cost": {"energy": [20000, 4.2], "insight": [15, 2.4], "shapes": {"square": [2, 1.9]}}
     },
     {
       "id": "infinite_plane",
@@ -323,7 +323,7 @@
       "maxRank": 0,
       "icon": "∞",
       "effects": [{"kind": "prod", "target": "plane", "pct": 0.05}],
-      "cost": {"energy": [100000, 1.7], "insight": [20, 1.4], "shapes": {"hexagon": [1, 1.25]}}
+      "cost": {"energy": [100000, 2.2], "insight": [20, 1.6], "shapes": {"hexagon": [1, 1.45]}}
     },
     {
       "id": "euler",
@@ -337,7 +337,7 @@
       "icon": "tetrahedron",
       "revealKey": "tetrahedron",
       "effects": [{"kind": "prod", "target": "solid", "pct": 0.2}],
-      "cost": {"energy": [10000, 2.3], "insight": [15, 1.7], "shapes": {"tetrahedron": [1, 1.5]}}
+      "cost": {"energy": [10000, 4.02], "insight": [15, 2.3], "shapes": {"tetrahedron": [1, 1.9]}}
     },
     {
       "id": "duality",
@@ -350,11 +350,7 @@
       "maxRank": 5,
       "icon": "⇄",
       "effects": [{"kind": "synergy", "target": "solid", "pct": 0.03}],
-      "cost": {
-        "energy": [40000, 2.3],
-        "insight": [25, 1.7],
-        "shapes": {"tetrahedron": [1, 1.4], "triangle": [8, 1.4]}
-      }
+      "cost": {"energy": [40000, 4.02], "insight": [25, 2.3], "shapes": {"tetrahedron": [1, 1.8], "triangle": [8, 1.8]}}
     },
     {
       "id": "fire",
@@ -367,7 +363,7 @@
       "maxRank": 5,
       "icon": "tetrahedron",
       "effects": [{"kind": "prod", "target": "tetrahedron", "pct": 0.4}],
-      "cost": {"energy": [20000, 2.3], "insight": [10, 1.7], "shapes": {"tetrahedron": [1, 1.5]}}
+      "cost": {"energy": [20000, 4.02], "insight": [10, 2.3], "shapes": {"tetrahedron": [1, 1.9]}}
     },
     {
       "id": "earth",
@@ -380,7 +376,7 @@
       "maxRank": 5,
       "icon": "cube",
       "effects": [{"kind": "prod", "target": "cube", "pct": 0.4}],
-      "cost": {"energy": [60000, 2.3], "insight": [20, 1.7], "shapes": {"cube": [1, 1.5]}}
+      "cost": {"energy": [60000, 4.02], "insight": [20, 2.3], "shapes": {"cube": [1, 1.9]}}
     },
     {
       "id": "air",
@@ -393,7 +389,7 @@
       "maxRank": 5,
       "icon": "octahedron",
       "effects": [{"kind": "prod", "target": "octahedron", "pct": 0.4}],
-      "cost": {"energy": [80000, 2.3], "insight": [25, 1.7], "shapes": {"octahedron": [1, 1.5]}}
+      "cost": {"energy": [80000, 4.02], "insight": [25, 2.3], "shapes": {"octahedron": [1, 1.9]}}
     },
     {
       "id": "water",
@@ -406,7 +402,7 @@
       "maxRank": 5,
       "icon": "icosahedron",
       "effects": [{"kind": "prod", "target": "icosahedron", "pct": 0.4}],
-      "cost": {"energy": [200000, 2.3], "insight": [40, 1.7], "shapes": {"icosahedron": [1, 1.5]}}
+      "cost": {"energy": [200000, 4.02], "insight": [40, 2.3], "shapes": {"icosahedron": [1, 1.9]}}
     },
     {
       "id": "aether",
@@ -422,7 +418,7 @@
         {"kind": "prod", "target": "dodecahedron", "pct": 0.4},
         {"kind": "prod", "target": "solid", "pct": 0.05}
       ],
-      "cost": {"energy": [600000, 2.3], "insight": [80, 1.7], "shapes": {"dodecahedron": [1, 1.5]}}
+      "cost": {"energy": [600000, 4.02], "insight": [80, 2.3], "shapes": {"dodecahedron": [1, 1.9]}}
     },
     {
       "id": "higher_dims",
@@ -435,7 +431,7 @@
       "maxRank": 0,
       "icon": "∞",
       "effects": [{"kind": "prod", "target": "solid", "pct": 0.05}],
-      "cost": {"energy": [2000000, 1.7], "insight": [60, 1.4], "shapes": {"cube": [1, 1.25]}}
+      "cost": {"energy": [2000000, 2.2], "insight": [60, 1.6], "shapes": {"cube": [1, 1.45]}}
     },
     {
       "id": "pi",
@@ -449,7 +445,7 @@
       "icon": "circle",
       "revealKey": "circle",
       "effects": [{"kind": "prod", "target": "circle", "pct": 0.4}],
-      "cost": {"energy": [1000000, 2.3], "insight": [50, 1.7], "shapes": {"circle": [1, 1.5]}}
+      "cost": {"energy": [1000000, 4.02], "insight": [50, 2.3], "shapes": {"circle": [1, 1.9]}}
     },
     {
       "id": "limit",
@@ -462,7 +458,7 @@
       "maxRank": 5,
       "icon": "lim",
       "effects": [{"kind": "prod", "target": "all", "pct": 0.08}],
-      "cost": {"energy": [2000000, 2.4], "insight": [100, 1.7], "shapes": {"circle": [1, 1.5]}}
+      "cost": {"energy": [2000000, 4.2], "insight": [100, 2.3], "shapes": {"circle": [1, 1.9]}}
     },
     {
       "id": "music_spheres",
@@ -476,7 +472,7 @@
       "icon": "sphere",
       "revealKey": "complete",
       "effects": [{"kind": "prod", "target": "sphere", "pct": 0.5}, {"kind": "synergy", "target": "all", "pct": 0.01}],
-      "cost": {"energy": [10000000, 2.2], "insight": [200, 1.6], "shapes": {"sphere": [1, 1]}}
+      "cost": {"energy": [10000000, 3.85], "insight": [200, 2.2], "shapes": {"sphere": [1, 1.4]}}
     },
     {
       "id": "asymptote",
@@ -489,7 +485,7 @@
       "maxRank": 0,
       "icon": "∞",
       "effects": [{"kind": "prod", "target": "all", "pct": 0.03}],
-      "cost": {"energy": [5000000, 1.6], "insight": [150, 1.35]}
+      "cost": {"energy": [5000000, 2.1], "insight": [150, 1.55]}
     },
     {
       "id": "dissolution",
@@ -503,7 +499,7 @@
       "icon": "◇",
       "revealKey": "sell",
       "effects": [{"kind": "sell", "pct": 0.15}],
-      "cost": {"energy": [50, 2.2], "shapes": {"triangle": [2, 1.5]}}
+      "cost": {"energy": [50, 3.85], "shapes": {"triangle": [2, 1.9]}}
     },
     {
       "id": "contemplation",
@@ -516,7 +512,7 @@
       "maxRank": 5,
       "icon": "◌",
       "effects": [{"kind": "insightRate", "n": 0.02}],
-      "cost": {"energy": [400, 2.5], "shapes": {"square": [1, 1.6]}}
+      "cost": {"energy": [400, 4.38], "shapes": {"square": [1, 2]}}
     },
     {
       "id": "conservation",
@@ -529,7 +525,7 @@
       "maxRank": 5,
       "icon": "⇌",
       "effects": [{"kind": "energyCost", "target": "all", "pct": 0.04}],
-      "cost": {"energy": [1000, 2.4], "insight": [5, 1.8]}
+      "cost": {"energy": [1000, 4.2], "insight": [5, 2.4]}
     },
     {
       "id": "axioms",
@@ -542,7 +538,7 @@
       "maxRank": 5,
       "icon": "⊢",
       "effects": [{"kind": "skillCost", "pct": 0.05}],
-      "cost": {"energy": [10000, 2.4], "insight": [20, 1.8], "shapes": {"pentagon": [1, 1.5]}}
+      "cost": {"energy": [10000, 4.2], "insight": [20, 2.4], "shapes": {"pentagon": [1, 1.9]}}
     },
     {
       "id": "induction",
@@ -555,7 +551,7 @@
       "maxRank": 5,
       "icon": "⋯",
       "effects": [{"kind": "insightRate", "n": 0.05}],
-      "cost": {"energy": [20000, 2.4], "insight": [20, 1.6], "shapes": {"hexagon": [1, 1.5]}}
+      "cost": {"energy": [20000, 4.2], "insight": [20, 2.2], "shapes": {"hexagon": [1, 1.9]}}
     },
     {
       "id": "babel",
@@ -568,7 +564,7 @@
       "maxRank": 0,
       "icon": "∞",
       "effects": [{"kind": "sell", "pct": 0.05}, {"kind": "insightRate", "n": 0.02}],
-      "cost": {"energy": [100000, 1.7], "insight": [30, 1.4]}
+      "cost": {"energy": [100000, 2.2], "insight": [30, 1.6]}
     },
     {
       "id": "closure",
@@ -643,7 +639,7 @@
       "icon": "tetrahedron",
       "revealKey": "tetrahedron",
       "effects": [{"kind": "discover", "shape": "tetrahedron"}],
-      "cost": {"energy": [10000.0, 1], "insight": [30, 1], "shapes": {"triangle": [6, 1]}}
+      "cost": {"energy": [10000, 1], "insight": [30, 1], "shapes": {"triangle": [6, 1]}}
     },
     {
       "id": "volume",
@@ -658,7 +654,7 @@
       "icon": "cube",
       "revealKey": "cube",
       "effects": [{"kind": "discover", "shape": "cube"}],
-      "cost": {"energy": [40000.0, 1], "insight": [60, 1], "shapes": {"square": [6, 1]}}
+      "cost": {"energy": [40000, 1], "insight": [60, 1], "shapes": {"square": [6, 1]}}
     },
     {
       "id": "mirror",
@@ -673,7 +669,7 @@
       "icon": "octahedron",
       "revealKey": "octahedron",
       "effects": [{"kind": "discover", "shape": "octahedron"}],
-      "cost": {"energy": [60000.0, 1], "insight": [80, 1], "shapes": {"triangle": [10, 1]}}
+      "cost": {"energy": [60000, 1], "insight": [80, 1], "shapes": {"triangle": [10, 1]}}
     },
     {
       "id": "crowded_corners",
@@ -688,7 +684,7 @@
       "icon": "icosahedron",
       "revealKey": "icosahedron",
       "effects": [{"kind": "discover", "shape": "icosahedron"}],
-      "cost": {"energy": [200000.0, 1], "insight": [150, 1], "shapes": {"triangle": [20, 1]}}
+      "cost": {"energy": [200000, 1], "insight": [150, 1], "shapes": {"triangle": [20, 1]}}
     },
     {
       "id": "quintessence",
@@ -703,7 +699,7 @@
       "icon": "dodecahedron",
       "revealKey": "dodecahedron",
       "effects": [{"kind": "discover", "shape": "dodecahedron"}],
-      "cost": {"energy": [600000.0, 1], "insight": [250, 1], "shapes": {"pentagon": [6, 1]}}
+      "cost": {"energy": [600000, 1], "insight": [250, 1], "shapes": {"pentagon": [6, 1]}}
     },
     {
       "id": "endless_sides",
@@ -718,7 +714,7 @@
       "icon": "circle",
       "revealKey": "circle",
       "effects": [{"kind": "discover", "shape": "circle"}],
-      "cost": {"energy": [1000000.0, 1], "insight": [300, 1], "shapes": {"hexagon": [4, 1]}}
+      "cost": {"energy": [1000000, 1], "insight": [300, 1], "shapes": {"hexagon": [4, 1]}}
     },
     {
       "id": "perfection",
@@ -733,7 +729,269 @@
       "icon": "sphere",
       "revealKey": "sphere",
       "effects": [{"kind": "discover", "shape": "sphere"}],
-      "cost": {"energy": [3000000.0, 1], "insight": [500, 1], "shapes": {"circle": [1, 1]}}
+      "cost": {"energy": [3000000, 1], "insight": [500, 1], "shapes": {"circle": [1, 1]}}
+    },
+    {
+      "id": "assembly_line",
+      "name": "Assembly Line",
+      "flavor": "Many hands, one form.",
+      "branch": "construction",
+      "ring": 6,
+      "lane": 0.6,
+      "requires": ["plato_ideal"],
+      "maxRank": 1,
+      "icon": "⊞",
+      "revealKey": "golden_spiral",
+      "effects": [{"kind": "slots", "n": 1}],
+      "cost": {"energy": [50000000, 1], "insight": [2000, 1], "shapes": {"golden_spiral": [2, 1]}}
+    },
+    {
+      "id": "godel",
+      "name": "Gödel's Incompleteness",
+      "flavor": "Some truths can't be proven — only seen.",
+      "branch": "insight",
+      "ring": 5,
+      "lane": 0,
+      "requires": ["babel"],
+      "maxRank": 5,
+      "icon": "⊬",
+      "revealKey": "golden_spiral",
+      "effects": [{"kind": "insightRate", "n": 0.2}, {"kind": "sell", "pct": 0.1}],
+      "cost": {"energy": [50000000, 4.2], "insight": [1500, 2.3], "shapes": {"golden_spiral": [1, 1.9]}}
+    },
+    {
+      "id": "golden_angle",
+      "name": "Golden Angle",
+      "flavor": "137.5° — how sunflowers pack their seeds.",
+      "branch": "limits",
+      "ring": 4,
+      "lane": 0.6,
+      "requires": ["music_spheres"],
+      "maxRank": 5,
+      "icon": "golden_spiral",
+      "revealKey": "golden_spiral",
+      "effects": [{"kind": "prod", "target": "pattern", "pct": 0.4}],
+      "cost": {"energy": [30000000, 4.2], "insight": [600, 2.3], "shapes": {"golden_spiral": [1, 1.9]}}
+    },
+    {
+      "id": "self_similarity",
+      "name": "Self-Similarity",
+      "flavor": "The part is shaped like the whole.",
+      "branch": "limits",
+      "ring": 4,
+      "lane": -0.6,
+      "requires": ["limit"],
+      "maxRank": 5,
+      "icon": "koch",
+      "revealKey": "koch",
+      "effects": [{"kind": "prod", "target": "fractal", "pct": 0.4}],
+      "cost": {"energy": [100000000, 4.2], "insight": [1000, 2.3], "shapes": {"koch": [1, 1.9]}}
+    },
+    {
+      "id": "hausdorff",
+      "name": "Hausdorff Dimension",
+      "flavor": "Not one, not two: log 4 / log 3.",
+      "branch": "limits",
+      "ring": 5,
+      "lane": 0,
+      "requires": ["self_similarity", "golden_angle"],
+      "maxRank": 5,
+      "icon": "mandelbrot",
+      "revealKey": "mandelbrot",
+      "effects": [{"kind": "prod", "target": "all", "pct": 0.06}, {"kind": "prod", "target": "fractal", "pct": 0.2}],
+      "cost": {"energy": [2000000000, 4.2], "insight": [3000, 2.3], "shapes": {"mandelbrot": [1, 1.9]}}
+    },
+    {
+      "id": "chaos_game",
+      "name": "Chaos Game",
+      "flavor": "Random steps, and a perfect triangle appears.",
+      "branch": "limits",
+      "ring": 6,
+      "lane": 0,
+      "requires": ["hausdorff"],
+      "maxRank": 0,
+      "icon": "∞",
+      "effects": [
+        {"kind": "prod", "target": "fractal", "pct": 0.05},
+        {"kind": "prod", "target": "pattern", "pct": 0.05}
+      ],
+      "cost": {"energy": [10000000000, 2.2], "insight": [4000, 1.6], "shapes": {"koch": [1, 1.45]}}
+    },
+    {
+      "id": "schlafli",
+      "name": "Schläfli Symbol",
+      "flavor": "{4,3,3}: a name for every polytope.",
+      "branch": "solids",
+      "ring": 6,
+      "lane": -0.6,
+      "requires": ["higher_dims"],
+      "maxRank": 5,
+      "icon": "tesseract",
+      "revealKey": "tesseract",
+      "effects": [{"kind": "prod", "target": "hyper", "pct": 0.4}],
+      "cost": {"energy": [5000000000, 4.2], "insight": [4000, 2.3], "shapes": {"tesseract": [1, 1.9]}}
+    },
+    {
+      "id": "hopf",
+      "name": "Hopf Fibration",
+      "flavor": "Circles, linked, filling a sphere in four dimensions.",
+      "branch": "solids",
+      "ring": 6,
+      "lane": 0.6,
+      "requires": ["higher_dims"],
+      "maxRank": 5,
+      "icon": "cell24",
+      "revealKey": "cell24",
+      "effects": [{"kind": "prod", "target": "hyper", "pct": 0.3}, {"kind": "prod", "target": "all", "pct": 0.04}],
+      "cost": {"energy": [30000000000, 4.2], "insight": [8000, 2.3], "shapes": {"cell24": [1, 1.9]}}
+    },
+    {
+      "id": "hyperspace",
+      "name": "Hyperspace",
+      "flavor": "North, east, up — and one more.",
+      "branch": "solids",
+      "ring": 7,
+      "lane": 0,
+      "requires": ["schlafli"],
+      "maxRank": 0,
+      "icon": "∞",
+      "effects": [{"kind": "prod", "target": "hyper", "pct": 0.05}],
+      "cost": {"energy": [100000000000, 2.2], "insight": [8000, 1.6], "shapes": {"tesseract": [1, 1.45]}}
+    },
+    {
+      "id": "gnomon",
+      "name": "Gnomon",
+      "flavor": "Add a square, and the shape stays the same — only bigger.",
+      "branch": "forms",
+      "ring": 7,
+      "lane": -1.5,
+      "requires": ["perfection"],
+      "maxRank": 1,
+      "time": 150,
+      "icon": "golden_spiral",
+      "revealKey": "golden_spiral",
+      "effects": [{"kind": "discover", "shape": "golden_spiral"}],
+      "cost": {"energy": [12000000, 1], "insight": [1500, 1], "shapes": {"square": [16, 1]}}
+    },
+    {
+      "id": "aperiodic",
+      "name": "Aperiodic",
+      "flavor": "It fills everything, and never repeats.",
+      "branch": "forms",
+      "ring": 7,
+      "lane": 1.5,
+      "requires": ["gnomon"],
+      "maxRank": 1,
+      "time": 180,
+      "icon": "penrose",
+      "revealKey": "penrose",
+      "effects": [{"kind": "discover", "shape": "penrose"}],
+      "cost": {"energy": [30000000, 1], "insight": [2500, 1], "shapes": {"pentagon": [15, 1]}}
+    },
+    {
+      "id": "coastline",
+      "name": "Infinite Coastline",
+      "flavor": "How long is the coast? It depends on your ruler.",
+      "branch": "forms",
+      "ring": 8,
+      "lane": -2,
+      "requires": ["aperiodic"],
+      "maxRank": 1,
+      "time": 210,
+      "icon": "koch",
+      "revealKey": "koch",
+      "effects": [{"kind": "discover", "shape": "koch"}],
+      "cost": {"energy": [80000000, 1], "insight": [4000, 1], "shapes": {"triangle": [40, 1]}}
+    },
+    {
+      "id": "self_similar",
+      "name": "Within Itself",
+      "flavor": "Take out the middle. Then again. Then again.",
+      "branch": "forms",
+      "ring": 8,
+      "lane": 0,
+      "requires": ["coastline"],
+      "maxRank": 1,
+      "time": 240,
+      "icon": "sierpinski",
+      "revealKey": "sierpinski",
+      "effects": [{"kind": "discover", "shape": "sierpinski"}],
+      "cost": {"energy": [200000000, 1], "insight": [6000, 1], "shapes": {"tetrahedron": [12, 1]}}
+    },
+    {
+      "id": "iteration",
+      "name": "Iteration",
+      "flavor": "Square it, add, repeat — forever.",
+      "branch": "forms",
+      "ring": 8,
+      "lane": 2,
+      "requires": ["self_similar"],
+      "maxRank": 1,
+      "time": 300,
+      "icon": "mandelbrot",
+      "revealKey": "mandelbrot",
+      "effects": [{"kind": "discover", "shape": "mandelbrot"}],
+      "cost": {"energy": [800000000, 1], "insight": [10000, 1], "shapes": {"circle": [2, 1]}}
+    },
+    {
+      "id": "fourth_direction",
+      "name": "A Fourth Direction",
+      "flavor": "Perpendicular to everything you know.",
+      "branch": "forms",
+      "ring": 9,
+      "lane": -1.5,
+      "requires": ["iteration"],
+      "maxRank": 1,
+      "time": 360,
+      "icon": "tesseract",
+      "revealKey": "tesseract",
+      "effects": [{"kind": "discover", "shape": "tesseract"}],
+      "cost": {"energy": [3000000000, 1], "insight": [15000, 1], "shapes": {"cube": [10, 1]}}
+    },
+    {
+      "id": "shadow_of_shadows",
+      "name": "Shadow of Shadows",
+      "flavor": "A solid is only the shadow of something larger.",
+      "branch": "forms",
+      "ring": 9,
+      "lane": 1.5,
+      "requires": ["fourth_direction"],
+      "maxRank": 1,
+      "time": 420,
+      "icon": "cell24",
+      "revealKey": "cell24",
+      "effects": [{"kind": "discover", "shape": "cell24"}],
+      "cost": {"energy": [10000000000, 1], "insight": [25000, 1], "shapes": {"octahedron": [20, 1]}}
+    },
+    {
+      "id": "six_hundred",
+      "name": "Six Hundred Cells",
+      "flavor": "Five of the last one, woven together.",
+      "branch": "forms",
+      "ring": 10,
+      "lane": -1.2,
+      "requires": ["shadow_of_shadows"],
+      "maxRank": 1,
+      "time": 540,
+      "icon": "cell600",
+      "revealKey": "cell600",
+      "effects": [{"kind": "discover", "shape": "cell600"}],
+      "cost": {"energy": [50000000000, 1], "insight": [40000, 1], "shapes": {"icosahedron": [12, 1]}}
+    },
+    {
+      "id": "glome",
+      "name": "Glome",
+      "flavor": "Every point the same distance from a center you can't see.",
+      "branch": "forms",
+      "ring": 10,
+      "lane": 1.2,
+      "requires": ["six_hundred"],
+      "maxRank": 1,
+      "time": 900,
+      "icon": "hypersphere",
+      "revealKey": "hypersphere",
+      "effects": [{"kind": "discover", "shape": "hypersphere"}],
+      "cost": {"energy": [300000000000, 1], "insight": [80000, 1], "shapes": {"sphere": [1, 1]}}
     }
   ]
 }

@@ -1,7 +1,7 @@
 /**
  * Balance simulator — a bot plays the real game logic headlessly.
  *
- *   npm run sim                 # default: up to 4h game time
+ *   npm run sim                 # default: up to 16h game time (stops at the Hypersphere)
  *   npm run sim -- --hours 6 --verbose
  *
  * The bot approximates an attentive active player:
@@ -25,7 +25,7 @@ import { createInitialState } from '../src/core/state';
 import { fmt, fmtTime } from '../src/core/format';
 
 const args = process.argv.slice(2);
-const HOURS = Number(args[args.indexOf('--hours') + 1]) || 4;
+const HOURS = Number(args[args.indexOf('--hours') + 1]) || 16;
 const VERBOSE = args.includes('--verbose');
 const DT = 0.1;
 
@@ -57,8 +57,11 @@ const sensedAt: Record<string, number> = {};
 game.events.on('reveal', (e) => {
   sensedAt[e.key] = t;
 });
+const maxedAt: Record<string, number> = {};
 game.events.on('skill', (e) => {
   if (skillAt[e.id] === undefined) skillAt[e.id] = t;
+  const n = SKILL_MAP[e.id];
+  if (n.maxRank > 1 && e.rank >= n.maxRank) maxedAt[e.id] = t;
 });
 
 function inProgress(id: ShapeId): number {
@@ -238,7 +241,7 @@ function botStep() {
       actionCd = 1;
       continue;
     }
-    // Blocked on the goal → invest in production if it pays back within ~5 min
+    // Blocked on the goal → invest in production if it pays back within ~10 min
     // (only using shapes not earmarked for the goal).
     const mark = earmarked(g);
     const options = BUILDABLE.filter(
@@ -246,7 +249,7 @@ function botStep() {
         s.revealed[id] &&
         eco.canAfford(s, id) &&
         eco.recipeEntries(id).every(([k, n]) => s.shapes[k] - mark[k] >= n) &&
-        investValue(id) > 1 / 300,
+        investValue(id) > 1 / 600,
     ).sort((a, b) => investValue(b) - investValue(a));
     if (options[0]) {
       game.startBuild(options[0], i, true);
@@ -292,7 +295,7 @@ while (t < END) {
     snapshot();
     nextSnap += SNAP;
   }
-  if (s.stats.built.sphere >= 1) {
+  if (s.stats.built.hypersphere >= 1) {
     snapshot();
     break;
   }
@@ -304,7 +307,7 @@ const col = (v: number | undefined) => (v === undefined ? '—' : fmtTime(v)).pa
 for (const id of BUILDABLE) {
   const node = DISCOVERED_BY[id];
   const at = firstBuilt[id];
-  const line = `  ${SHAPES[id].name.padEnd(13)} ${col(sensedAt[id])} ${node ? col(skillAt[node]) : '        ·'} ${col(at)}`;
+  const line = `  ${SHAPES[id].name.padEnd(22)} ${col(sensedAt[id])} ${node ? col(skillAt[node]) : '        ·'} ${col(at)}`;
   if (at === undefined) {
     console.log(`${line}   not reached`);
     continue;
@@ -312,11 +315,12 @@ for (const id of BUILDABLE) {
   console.log(`${line}   (+${fmtTime(at - prev)})`);
   prev = at;
 }
-console.log('\n── Lattice (first rank of each node) ──');
+console.log('\n── Lattice (first rank → maxed) ──');
 const bought = SKILLS.filter((n) => skillAt[n.id] !== undefined).sort((a, b) => skillAt[a.id] - skillAt[b.id]);
 for (const n of bought) {
   const r = s.skills[n.id] ?? 0;
-  console.log(`  ${fmtTime(skillAt[n.id]).padStart(8)}  ${n.name.padEnd(26)} rank ${r}${n.maxRank ? '/' + n.maxRank : ''}`);
+  const mx = maxedAt[n.id] === undefined ? '' : `  maxed ${fmtTime(maxedAt[n.id])}`;
+  console.log(`  ${fmtTime(skillAt[n.id]).padStart(8)}  ${n.name.padEnd(26)} rank ${r}${n.maxRank ? '/' + n.maxRank : ''}${mx}`);
 }
 console.log(`  never: ${SKILLS.filter((n) => skillAt[n.id] === undefined).map((n) => n.name).join(', ') || '—'}`);
 console.log(`  total ranks bought: ${s.stats.skillsBought}`);

@@ -246,18 +246,22 @@ h3 { margin: 12px 0 6px; font-size: 11px; font-weight: 500; color: var(--muted);
   .btn-sell { font-size: 10px; padding: 2px 6px; }
 }
 
-/* ── Tablets (landscape): the stage fills the whole area, the panels float over its edges ──
+/* ── Wide screens (tablet landscape and desktop): the stage fills the whole area, the panels float over its edges ──
    The outer orbits run on under the panels, which fade from solid at the screen edge to clear
    at the stage, so menus and stage read as one space. The SVG is shifted so the center sits in
    the middle of the open area (panels have different widths). No backdrop-filter: iPad Safari
    would blur the animated stage on the CPU every frame. */
-@media (min-width: 901px) and (max-width: 1280px) {
-  #layout { --inv-w: 220px; --menu-w: 300px; grid-template-columns: var(--inv-w) 1fr var(--menu-w); }
+@media (min-width: 901px) {
+  #layout { --inv-w: 240px; --menu-w: 330px; grid-template-columns: var(--inv-w) 1fr var(--menu-w); }
   #stage-wrap { grid-column: 1 / -1; grid-row: 1; z-index: 0; }
   #stage { position: absolute; top: 0; bottom: 0; left: calc(var(--inv-w) - var(--menu-w)); width: calc(100% + var(--menu-w) - var(--inv-w)); height: 100%; }
   #inventory, #menu { position: relative; z-index: 1; border: none; }
   #inventory { padding-right: 28px; background: linear-gradient(to right, rgba(7, 8, 12, 0.94) 0%, rgba(7, 8, 12, 0.82) 72%, rgba(7, 8, 12, 0) 100%); }
   #menu { padding-left: 28px; background: linear-gradient(to left, rgba(7, 8, 12, 0.94) 0%, rgba(7, 8, 12, 0.82) 78%, rgba(7, 8, 12, 0) 100%); }
+}
+/* Tablets: slimmer panels leave more of the stage open. */
+@media (min-width: 901px) and (max-width: 1280px) {
+  #layout { --inv-w: 220px; --menu-w: 300px; }
 }
 
 /* ── Small screens / tablets in portrait: stage on top, menus in a sheet that overlaps it ──

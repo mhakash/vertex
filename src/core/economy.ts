@@ -38,12 +38,8 @@ const typesOwned = (s: GameState, ids: ShapeId[]) => ids.filter((id) => s.shapes
 export function productionMultiplier(s: GameState, id: ShapeId): number {
   const m = mods(s);
   const group = SHAPES[id].group;
-  let mult = (1 + (m.prod[id] ?? 0)) * (1 + (m.prod.all ?? 0));
-  if (group === 'plane') mult *= 1 + (m.prod.plane ?? 0);
-  if (SOLIDS.includes(id)) {
-    mult *= 1 + (m.prod.solid ?? 0);
-    if (m.synergy.solid) mult *= 1 + m.synergy.solid * typesOwned(s, SOLIDS);
-  }
+  let mult = (1 + (m.prod[id] ?? 0)) * (1 + (m.prod.all ?? 0)) * (1 + (m.prod[group] ?? 0));
+  if (SOLIDS.includes(id) && m.synergy.solid) mult *= 1 + m.synergy.solid * typesOwned(s, SOLIDS);
   if (m.synergy.all) mult *= 1 + m.synergy.all * typesOwned(s, SHAPE_IDS);
   return mult;
 }

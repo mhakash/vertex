@@ -26,10 +26,10 @@
     "speedPerLevel": 0.1
   },
   "research": {
-    "baseSeconds": 3,
-    "perRing": 4,
-    "rankGrowth": 1.15,
-    "maxSeconds": 120
+    "baseSeconds": 4,
+    "perRing": 7,
+    "rankGrowth": 1.45,
+    "maxSeconds": 1800
   },
   "floors": {
     "energyCostMultiplier": 0.4,

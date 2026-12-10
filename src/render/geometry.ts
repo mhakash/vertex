@@ -43,9 +43,11 @@ export function shapeVertices(id: ShapeId, size: number): [number, number][] {
 // ───────────────────────── 3D wireframes ─────────────────────────
 
 type V3 = [number, number, number];
+type V4 = [number, number, number, number];
 
+/** Wireframe model. Vertices are 3D, or 4D (rotated in 4D, then perspective-projected to 3D). */
 export interface Model3D {
-  verts: V3[];
+  verts: number[][];
   edges: [number, number][];
 }
 
@@ -59,8 +61,8 @@ function normalize(vs: V3[]): V3[] {
 }
 
 /** Connect every pair of vertices at (approximately) the minimum distance. */
-function edgesByMinDistance(vs: V3[]): [number, number][] {
-  const d = (a: V3, b: V3) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+function edgesByMinDistance(vs: number[][]): [number, number][] {
+  const d = (a: number[], b: number[]) => Math.hypot(...a.map((v, i) => v - b[i]));
   let min = Infinity;
   for (let i = 0; i < vs.length; i++) for (let j = i + 1; j < vs.length; j++) min = Math.min(min, d(vs[i], vs[j]));
   const out: [number, number][] = [];
@@ -99,6 +101,92 @@ function sphereModel(): Model3D {
   return { verts, edges };
 }
 
+
+/** Sierpiński tetrahedron, two levels deep: 16 small tetrahedra (96 edges). */
+function sierpinskiModel(): Model3D {
+  const base: V3[] = [
+    [1, 1, 1],
+    [1, -1, -1],
+    [-1, 1, -1],
+    [-1, -1, 1],
+  ].map(([x, y, z]) => [x / Math.sqrt(3), y / Math.sqrt(3), z / Math.sqrt(3)] as V3);
+  let tets: V3[][] = [base];
+  for (let level = 0; level < 2; level++) {
+    tets = tets.flatMap((t) =>
+      t.map((corner) => t.map((v) => [(v[0] + corner[0]) / 2, (v[1] + corner[1]) / 2, (v[2] + corner[2]) / 2] as V3)),
+    );
+  }
+  const verts: V3[] = [];
+  const edges: [number, number][] = [];
+  for (const t of tets) {
+    const o = verts.length;
+    verts.push(...t);
+    for (let i = 0; i < 4; i++) for (let j = i + 1; j < 4; j++) edges.push([o + i, o + j]);
+  }
+  return { verts, edges };
+}
+
+function polytope4(raw: number[][]): Model3D {
+  const r = Math.max(...raw.map((v) => Math.hypot(...v)));
+  const verts = raw.map((v) => v.map((x) => x / r));
+  return { verts, edges: edgesByMinDistance(verts) };
+}
+
+/** Distinct permutations of a 4-vector. */
+function perms4(v: number[]): number[][] {
+  const out = new Map<string, number[]>();
+  const rec = (rest: number[], acc: number[]) => {
+    if (!rest.length) out.set(acc.join(','), acc);
+    rest.forEach((x, i) => rec([...rest.slice(0, i), ...rest.slice(i + 1)], [...acc, x]));
+  };
+  rec(v, []);
+  return [...out.values()];
+}
+
+/** Apply every sign combination to the non-zero entries. */
+function withSigns(v: number[]): number[][] {
+  return signs(4).map((sg) => v.map((x, i) => x * sg[i])).filter((p, i, all) => all.findIndex((q) => q.join() === p.join()) === i);
+}
+
+/** The 600-cell: 120 vertices, 720 edges. */
+function cell600Raw(): number[][] {
+  const out: number[][] = [];
+  out.push(...withSigns([0.5, 0.5, 0.5, 0.5]));
+  for (const p of perms4([1, 0, 0, 0])) out.push(...withSigns(p));
+  // Even permutations of ½(φ, 1, 1/φ, 0).
+  const base = [PHI / 2, 0.5, 1 / (2 * PHI), 0];
+  const even = [
+    [0, 1, 2, 3], [0, 2, 3, 1], [0, 3, 1, 2], [1, 0, 3, 2], [1, 2, 0, 3], [1, 3, 2, 0],
+    [2, 0, 1, 3], [2, 1, 3, 0], [2, 3, 0, 1], [3, 0, 2, 1], [3, 1, 0, 2], [3, 2, 1, 0],
+  ];
+  for (const e of even) out.push(...withSigns(e.map((i) => base[i])));
+  return out;
+}
+
+/** The 3-sphere drawn as linked Hopf circles (each fiber is a great circle in 4D). */
+function hypersphereModel(): Model3D {
+  const verts: V4[] = [];
+  const edges: [number, number][] = [];
+  const N = 26;
+  // Eight fibers on the Clifford torus (they project to interlocking circles), and two near the poles.
+  const fibers: [number, number][] = [
+    ...Array.from({ length: 8 }, (_, k): [number, number] => [Math.PI / 4, (k / 8) * Math.PI * 2]),
+    [Math.PI / 12, 0],
+    [(5 * Math.PI) / 12, Math.PI],
+  ];
+  {
+    for (const [eta, xi] of fibers) {
+      const start = verts.length;
+      for (let i = 0; i < N; i++) {
+        const t = (i / N) * Math.PI * 2;
+        verts.push([Math.cos(eta) * Math.cos(t), Math.cos(eta) * Math.sin(t), Math.sin(eta) * Math.cos(t + xi), Math.sin(eta) * Math.sin(t + xi)]);
+      }
+      for (let i = 0; i < N; i++) edges.push([start + i, start + ((i + 1) % N)]);
+    }
+  }
+  return { verts, edges };
+}
+
 export const MODELS: Partial<Record<ShapeId, Model3D>> = {
   tetrahedron: polyhedron([
     [1, 1, 1],
@@ -131,6 +219,11 @@ export const MODELS: Partial<Record<ShapeId, Model3D>> = {
     ]) as V3[]),
   ]),
   sphere: sphereModel(),
+  sierpinski: sierpinskiModel(),
+  tesseract: polytope4(signs(4)),
+  cell24: polytope4(perms4([1, 1, 0, 0]).flatMap(withSigns)),
+  cell600: polytope4(cell600Raw()),
+  hypersphere: hypersphereModel(),
 };
 
 export const is3D = (id: ShapeId) => id in MODELS;
@@ -145,7 +238,25 @@ export function project3D(id: ShapeId, size: number, ax: number, ay: number): { 
   const sx = Math.sin(ax);
   const cy = Math.cos(ay);
   const sy = Math.sin(ay);
-  const p = m.verts.map(([x, y, z]) => {
+  // 4D: turn in the XW and ZW planes (tied to the 3D angles), then perspective down to 3D.
+  const aw = ax * 0.8 + ay * 0.3;
+  const cw = Math.cos(aw);
+  const sw = Math.sin(aw);
+  const cw2 = Math.cos(aw * 0.7);
+  const sw2 = Math.sin(aw * 0.7);
+  const p = m.verts.map((v) => {
+    let [x, y, z] = v;
+    if (v.length === 4) {
+      let w = v[3];
+      const x0 = x * cw - w * sw;
+      w = x * sw + w * cw;
+      const z0 = z * cw2 - w * sw2;
+      w = z * sw2 + w * cw2;
+      const k = 2.4 / (2.8 - w);
+      x = x0 * k;
+      y *= k;
+      z = z0 * k;
+    }
     // rotate around Y, then X
     const x1 = x * cy + z * sy;
     const z1 = -x * sy + z * cy;
@@ -172,6 +283,102 @@ export function update3D(g: SVGGElement, id: ShapeId, size: number, ax: number, 
   (g.children[1] as SVGPathElement).setAttribute('d', front);
 }
 
+
+// ───────────────────────── 2D patterns & fractals (path outlines) ─────────────────────────
+
+const f2 = (n: number) => n.toFixed(2);
+const polyPath = (p: [number, number][]) => `M${p.map(([x, y]) => `${f2(x)} ${f2(y)}`).join('L')}Z`;
+
+/** Golden spiral (logarithmic, growth φ per quarter turn), centered in its own bounding box. */
+function goldenSpiralPoints(size: number): [number, number][] {
+  const turns = 3.25;
+  const steps = 90;
+  const raw: [number, number][] = [];
+  for (let i = 0; i <= steps; i++) {
+    const th = (i / steps) * turns * Math.PI * 2;
+    const r = Math.pow(PHI, (2 * th) / Math.PI - turns * 4);
+    raw.push([Math.cos(th) * r, Math.sin(th) * r]);
+  }
+  const xs = raw.map((p) => p[0]);
+  const ys = raw.map((p) => p[1]);
+  const cx = (Math.max(...xs) + Math.min(...xs)) / 2;
+  const cy = (Math.max(...ys) + Math.min(...ys)) / 2;
+  const half = Math.max(Math.max(...xs) - cx, Math.max(...ys) - cy);
+  return raw.map(([x, y]) => [((x - cx) / half) * size, ((y - cy) / half) * size]);
+}
+
+function goldenSpiralPath(size: number): string {
+  return `M${goldenSpiralPoints(size).map(([x, y]) => `${f2(x)} ${f2(y)}`).join('L')}`;
+}
+
+/** Penrose "sun": five kites around a point, ringed by ten rhombi. */
+function penrosePath(size: number): string {
+  const a = (k: number) => -Math.PI / 2 + (k * Math.PI) / 5;
+  const at = (r: number, k: number): [number, number] => [Math.cos(a(k)) * r, Math.sin(a(k)) * r];
+  const r1 = size * 0.58;
+  let d = '';
+  for (let k = 0; k < 10; k += 2) d += polyPath([[0, 0], at(r1, k - 1), at(r1, k), at(r1, k + 1)]);
+  for (let k = 0; k < 10; k++) d += polyPath([at(r1, k), at(size * 0.86, k + 0.5), at(size, k + 1), at(r1, k + 1)]);
+  return d;
+}
+
+/** Koch snowflake, three iterations (192 points). */
+function kochPath(size: number): string {
+  let p = regularPolygon(3, size, -Math.PI / 2);
+  for (let it = 0; it < 3; it++) {
+    const next: [number, number][] = [];
+    for (let i = 0; i < p.length; i++) {
+      const [ax, ay] = p[i];
+      const [bx, by] = p[(i + 1) % p.length];
+      const dx = (bx - ax) / 3;
+      const dy = (by - ay) / 3;
+      const c: [number, number] = [ax + dx, ay + dy];
+      const e: [number, number] = [ax + 2 * dx, ay + 2 * dy];
+      // Peak: rotate the middle third by −60° (outward for clockwise-in-screen points).
+      const px = c[0] + dx * 0.5 + dy * (Math.sqrt(3) / 2);
+      const py = c[1] + dy * 0.5 - dx * (Math.sqrt(3) / 2);
+      next.push(p[i], c, [px, py], e);
+    }
+    p = next;
+  }
+  return polyPath(p);
+}
+
+/** Mandelbrot set silhouette: the main cardioid, the period-2 disc and a few smaller bulbs. */
+function mandelbrotPath(size: number): string {
+  const k = size * 1.18;
+  const cx = -0.56; // horizontal center of the set
+  const P = (x: number, y: number) => `${f2((x - cx) * k)} ${f2(y * k)}`;
+  const pts: string[] = [];
+  for (let i = 0; i < 72; i++) {
+    const t = (i / 72) * Math.PI * 2;
+    pts.push(P(Math.cos(t) / 2 - Math.cos(2 * t) / 4, Math.sin(t) / 2 - Math.sin(2 * t) / 4));
+  }
+  let d = `M${pts.join('L')}Z`;
+  const disc = (x: number, y: number, r: number) => {
+    const q: string[] = [];
+    for (let i = 0; i < 28; i++) {
+      const t = (i / 28) * Math.PI * 2;
+      q.push(P(x + Math.cos(t) * r, y + Math.sin(t) * r));
+    }
+    d += `M${q.join('L')}Z`;
+  };
+  disc(-1, 0, 0.25);
+  disc(-1.31, 0, 0.06);
+  disc(-0.123, 0.745, 0.095);
+  disc(-0.123, -0.745, 0.095);
+  disc(0.282, 0.53, 0.044);
+  disc(0.282, -0.53, 0.044);
+  return d;
+}
+
+const PATHS_2D: Partial<Record<ShapeId, (size: number) => string>> = {
+  golden_spiral: goldenSpiralPath,
+  penrose: penrosePath,
+  koch: kochPath,
+  mandelbrot: mandelbrotPath,
+};
+
 // ───────────────────────── drawing ─────────────────────────
 
 /**
@@ -183,6 +390,8 @@ export function outline(id: ShapeId, size: number, parent?: Element): SVGElement
     return svg('path', { d: back + front }, parent);
   }
   if (id === 'dot' || id === 'circle') return svg('circle', { r: size, cx: 0, cy: 0 }, parent);
+  const path2d = PATHS_2D[id];
+  if (path2d) return svg('path', { d: path2d(size) }, parent);
   const v = shapeVertices(id, size);
   if (id === 'line') {
     return svg('line', { x1: v[0][0], y1: v[0][1], x2: v[1][0], y2: v[1][1] }, parent);
@@ -205,8 +414,10 @@ export function drawShape(id: ShapeId, size: number, parent?: Element): SVGGElem
 
   if (is3D(id)) {
     const common = { fill: 'none', stroke: color, 'stroke-linecap': 'round' };
-    svg('path', { ...common, 'stroke-width': 0.9, opacity: 0.3 }, g);
-    svg('path', { ...common, 'stroke-width': 1.4 }, g);
+    // Dense wireframes (600-cell: 720 edges) get hairlines, or they read as a filled blob.
+    const dense = MODELS[id]!.edges.length > 300;
+    svg('path', { ...common, 'stroke-width': dense ? 0.4 : 0.9, opacity: dense ? 0.18 : 0.3 }, g);
+    svg('path', { ...common, 'stroke-width': dense ? 0.7 : 1.4, opacity: dense ? 0.8 : 1 }, g);
     update3D(g, id, size, 0.5, 0.6);
     return g;
   }
@@ -215,6 +426,24 @@ export function drawShape(id: ShapeId, size: number, parent?: Element): SVGGElem
     svg('circle', { r: size, fill: hexA(color, 0.05), stroke: color, 'stroke-width': 1.4 }, g);
     svg('line', { x1: 0, y1: 0, x2: size, y2: 0, stroke: color, 'stroke-width': 1, opacity: 0.7 }, g);
     svg('circle', { r: Math.max(1.4, size * 0.1), fill: color }, g);
+    return g;
+  }
+
+  if (PATHS_2D[id]) {
+    const o = outline(id, size, g);
+    o.setAttribute('fill', id === 'golden_spiral' ? 'none' : hexA(color, 0.1));
+    o.setAttribute('stroke', color);
+    o.setAttribute('stroke-width', id === 'koch' || id === 'mandelbrot' ? '1.1' : '1.2');
+    o.setAttribute('stroke-linejoin', 'round');
+    if (id === 'golden_spiral') {
+      // The golden rectangle the spiral lives in (its bounding box).
+      const p = goldenSpiralPoints(size);
+      const xs = p.map((q) => q[0]);
+      const ys = p.map((q) => q[1]);
+      const [x0, y0] = [Math.min(...xs), Math.min(...ys)];
+      const box = { x: x0, y: y0, width: Math.max(...xs) - x0, height: Math.max(...ys) - y0 };
+      svg('rect', { ...box, fill: 'none', stroke: color, 'stroke-width': 0.7, opacity: 0.35 }, g);
+    }
     return g;
   }
 

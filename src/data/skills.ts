@@ -10,7 +10,7 @@
  */
 import raw from './config/skills.json';
 import { arr, fail, num, obj, oneOf, str } from './check';
-import { SHAPE_IDS, type ShapeId } from './shapes';
+import { GROUPS, SHAPE_IDS, type ShapeGroup, type ShapeId } from './shapes';
 
 export type BranchId = 'origin' | 'construction' | 'plane' | 'forms' | 'solids' | 'limits' | 'insight';
 const BRANCH_IDS: readonly BranchId[] = ['origin', 'construction', 'plane', 'forms', 'solids', 'limits', 'insight'];
@@ -22,7 +22,7 @@ export interface Branch {
   color: string;
 }
 
-export type ProdTarget = ShapeId | 'all' | 'plane' | 'solid';
+export type ProdTarget = ShapeId | 'all' | ShapeGroup;
 
 /** Effects are per rank and stack additively within a node and across nodes of the same kind. */
 export type Effect =
@@ -95,7 +95,7 @@ export const BRANCHES = Object.fromEntries(
 
 // ───────────────────────── nodes ─────────────────────────
 
-const PROD_TARGETS: readonly ProdTarget[] = [...SHAPE_IDS, 'all', 'plane', 'solid'];
+const PROD_TARGETS: readonly ProdTarget[] = [...SHAPE_IDS, 'all', ...GROUPS];
 const EFFECT_KINDS = [
   'prod', 'synergy', 'buildSpeed', 'slots', 'sparkDots', 'sparkEnergy', 'pulse',
   'tap', 'sell', 'insightRate', 'energyCost', 'skillCost', 'unlock', 'discover',

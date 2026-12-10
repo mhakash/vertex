@@ -16,8 +16,8 @@ Related docs:
 
 **Vertex** is a browser-based, menu-driven incremental management game about
 abstract geometry. The player clicks a point to make **Dots** and builds ever more
-complex shapes (Line → Triangle → … → Platonic solids → Circle → **Sphere**, the
-end goal) in a limited number of **build slots**. Shapes produce **Energy**; selling
+complex shapes (Line → Triangle → … → Platonic solids → Circle → **Sphere** → patterns,
+fractals and 4D polytopes → **Hypersphere**, the end goal) in a limited number of **build slots**. Shapes produce **Energy**; selling
 shapes yields **Insight ◇**. A radial skill tree, **the Lattice**, provides gradual
 upgrades paid in Energy + Insight + Shapes. Everything is SVG vector art with
 procedural Web Audio sound. Progress happens **only while the tab is visible**
@@ -32,7 +32,8 @@ These are decisions the owner has made. Don't reverse them without asking.
 - **Recipes use logical shape counts** (based on real geometry). Only Energy costs scale with the number owned.
 - **Scarcity matters**: the player should always feel short of something. Upgrades are **gradual** (many small ranks), not big multipliers.
 - **Active play only**: the game pauses when the tab is hidden.
-- **No prestige.** There is an end goal (the Sphere); content may extend beyond it.
+- **No prestige.** There is an end goal: the **Hypersphere** (the Sphere is the big milestone before it, chosen by the owner). Content may extend beyond it.
+- **Lattice ranks must be expensive** (steep per-rank growth, long research). The owner found ranks far too easy; don't flatten the curves back.
 - **Features are revealed gradually**: never show everything at once.
 - **Sound must be soothing.** Warm register (~200–900 Hz), sine waves, soft attacks, no constant drones. The owner noticed harshness twice; see §8.
 - **Pre-release: no save migrations.** If the save format changes incompatibly, bump the key in `src/core/save.ts` and add the old one to `OLD_KEYS`.
@@ -46,7 +47,7 @@ npm install
 npm run dev        # Vite dev server (http://localhost:5173). Dev mode is on automatically.
 npm run typecheck  # tsc --noEmit (strict, noUnusedLocals/Parameters)
 npm run build      # typecheck + production build → dist/
-npm run sim        # balance simulator (bot plays headlessly, ~2s) → timeline + scarcity metrics
+npm run sim        # balance simulator (bot plays to the Hypersphere, ~1 min) → timeline, Lattice first rank → maxed, scarcity
 npm run sim -- --hours 6 --verbose
 npm run smoke      # browser smoke test (headless Chrome) → pass/fail + screenshots in .smoke/
 npm run perf       # CPU per scenario (early / late stage / Lattice); add --power-saver, --secs N, --headed
@@ -146,6 +147,12 @@ scripts/
 - One pool of SVG instances per shape, capped at `displayCap`. When the count is above the cap, instances are **recycled**: a new arrival still emerges from the center while an old one fades out. Consumed shapes fly into the center and replacements fade in. A slow "shimmer" keeps swapping instances. Don't remove this; the owner asked for it explicitly.
 - Instances move in **orbit bands** (`orbit: [inner, outer]`), each with its own radius, speed and wobble, and new ones are placed in the largest angular gap. Don't go back to single rings; the owner found them "weird".
 - 3D solids: `MODELS` in `geometry.ts` (vertices + edges by minimum distance), projected every frame with `update3D()`. Back edges are drawn dimmer.
+  Models with **4D vertices** (Tesseract, 24-cell, 600-cell, Hypersphere) are turned in 4D (angles tied to the 3D ones) and
+  perspective-projected to 3D first. Models with >300 edges (the 600-cell) draw hairlines. The 600-cell is the heaviest shape
+  (~0.17 ms/frame each on a laptop); keep its `displayCap` low.
+- Flat non-polygons (Golden Spiral, Penrose, Koch, Mandelbrot) are SVG paths from `PATHS_2D` in `geometry.ts`.
+- Adding a shape: id in `ShapeId`/`KNOWN_IDS` (`data/shapes.ts`), entry in `shapes.json` (next to its group), art in
+  `geometry.ts` (`MODELS` or `PATHS_2D`), a reveal rule, a `forms` discovery node, and the smoke test's late-stage counts.
 
 ## 5. How to… (recipes)
 
@@ -191,7 +198,7 @@ scripts/
 - **Sim bot behaviour**: the bot reserves only the goal's *direct* ingredients. Reserving the whole recursive tree made it never invest or sell, which distorted balance conclusions. If sim results look odd, check bot logic before changing the numbers.
 - **Dots producing Energy** made Energy unlimited (Dots pile up endlessly). That's why they produce 0.
 - **Heat/battery**: SVG filters are re-rendered whenever anything inside them moves. Never put a filter on each layer or instance of the stage; everything glowing goes inside the one `glow-stage` group. Don't animate CSS `filter`/`drop-shadow` in endless loops (many Lattice nodes at once). Run `npm run perf` before and after visual changes.
-- **Layout**: `#panels` is `display: contents` on wide screens (three grid columns) and the single scroll area under a pinned stage at ≤900px. From 901–1280px (tablet landscape) and at ≤900px the stage spans the whole layout *under* the panels, which fade into it (`--inv-w`/`--menu-w` offset the SVG so its center is in the open area). At ≤900px Build and Forms are two tabs of that sheet (`#sheet-tabs`, shown once both are revealed). No `backdrop-filter` there: it would blur the animated stage on the CPU every frame. Don't make `#layout` or the page scroll on small screens; the owner wants the stage always visible. Test on iPad with `npm run dev -- --host`. The owner's iPad is a **6th generation (2018, A10, 2 GB RAM)**: treat it as the low-end target for paint cost and layer memory.
+- **Layout**: `#panels` is `display: contents` on wide screens (three grid columns) and the single scroll area under a pinned stage at ≤900px. On every screen size the stage spans the whole layout *under* the panels (≥901px: desktop and tablet landscape, slimmer panels at ≤1280px; ≤900px: the menu sheet), which fade into it (`--inv-w`/`--menu-w` offset the SVG so its center is in the open area). At ≤900px Build and Forms are two tabs of that sheet (`#sheet-tabs`, shown once both are revealed). No `backdrop-filter` there: it would blur the animated stage on the CPU every frame. Don't make `#layout` or the page scroll on small screens; the owner wants the stage always visible. Test on iPad with `npm run dev -- --host`. The owner's iPad is a **6th generation (2018, A10, 2 GB RAM)**: treat it as the low-end target for paint cost and layer memory.
 - **iPad Safari stalls**: no SVG filters (`drop-shadow`, `url(#…)`) in the Lattice tree; Safari runs them on the CPU whenever the area around them repaints. Use stroke width/opacity for glow. No `stroke-dasharray` on long paths (the ring guides): Safari strokes every dash on each repaint they cross; that alone caused ~800 ms stalls on the owner's iPad. To find a cost on a device, use the dev panel's "Lattice parts" switches and "worst frame gap". Don't toggle `display`/`hidden` on overlay elements (like the Lattice card) during play; hide with `visibility`/`opacity` so they keep their layer. Don't read layout (`getBoundingClientRect`, `offsetWidth`) in per-frame code; cache it on open/resize or use a `ResizeObserver`. Desktop Chrome doesn't show these costs, so `npm run perf` won't catch them.
 - **Symbols on iOS**: characters like ✳ ⚡ render as colour emoji unless followed by U+FE0E; use `glyph()` from `ui/dom.ts` (or an SVG icon). Changing numbers (timers, counts) in buttons need a fixed width, not just `tabular-nums`: the string length changes too.
 - The Lattice overlay sits at `z-index: 50`, toasts at `80`, the dev panel at `100`.

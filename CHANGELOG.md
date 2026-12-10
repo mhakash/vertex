@@ -3,6 +3,30 @@
 Newest first. Each entry records **what** changed and **why** (the owner's feedback),
 so future work doesn't undo deliberate decisions.
 
+## Unreleased — Blended layout on desktop
+- **The stage-under-panels layout now applies to desktop too** (every width ≥901px; panels 240/330px, slimmer 220/300px at
+  ≤1280px). *Why: the owner wanted the tablet blending on desktop as well.*
+
+## Unreleased — Beyond the Sphere: 9 new shapes, steep Lattice ranks (save key v5)
+- **9 new shapes after the Sphere**, from the original plan ("Tesseract, fractals, spirals, tilings…"): **Patterns** (Golden
+  Spiral, Penrose Tiling), **Fractals** (Koch Snowflake, Sierpiński Tetrahedron, Mandelbrot Set) and **Hyperspace** (Tesseract,
+  24-cell, 600-cell, and the **Hypersphere**, the new end goal). Recipes follow geometry (Tesseract = 8 Cubes, 24-cell = 24
+  Octahedra, Koch = 1 + 3 + 12 Triangles…); the 600-cell is 5 interlocked 24-cells + 20 Icosahedra, because 600 Tetrahedra can
+  never be held at once with costs growing per owned shape. Each is discovered in the Forms branch (Gnomon … Glome).
+  *Why: the owner wanted every shape of the endgame plan in the game, with the Sphere as a milestone and a new final shape.*
+- Real 4D wireframes on the stage (rotated in 4D, projected to 3D, then to the screen); the Hypersphere is linked Hopf circles.
+- **10 new Lattice nodes** for the new groups: Golden Angle, Self-Similarity, Hausdorff Dimension, Chaos Game ∞ (Limits);
+  Schläfli Symbol, Hopf Fibration, Hyperspace ∞ (Solids); Assembly Line (+1 slot, 6 max); Gödel's Incompleteness (Insight).
+  Lattice bonuses can now target any group (`prod` target `pattern`/`fractal`/`hyper`).
+- **Lattice ranks are much steeper**: per-rank growth on every multi-rank node went from ×2.2–2.6 to ×3.9–4.6 Energy,
+  ×1.7–1.8 to ×2.3–2.4 Insight and ×1.5–1.6 to ×1.9–2 shapes (endless nodes +0.5 / +0.2 / +0.2). Research: `4s + 7s × (ring − 1)`,
+  ×1.45 per rank, max 30 min (was 3s + 4s, ×1.15, 2 min). Nodes now take 10 min to hours to max instead of minutes.
+  *Why: the owner found ranks and upgrades far too easy and wanted the game to last many hours, not 2–3.*
+- Mid-game shapes (Pentagon → Sphere) cost ~1.7× more and scale a bit faster per owned.
+- Pacing (sim bot): Sphere ~1h54m → ~2h15m; **Hypersphere ~7h** (a human ~10–14h). Sim: runs to the Hypersphere, reports when
+  each node was maxed, and invests in shapes that pay back within ~10 min (was 5).
+- Save key `vertex.save.v5` (new shapes in the state).
+
 ## Unreleased — Tablet & phone layout, floating dev panel
 - **Small screens (≤900px, e.g. iPad portrait, phones): the stage stays pinned on top and only the menus below it scroll** (`#panels`). Before, the whole page scrolled and the stage went out of view. *Why: the owner tests on an iPad.*
 - **Stage and menus blend on tablets.** Landscape 901–1280px (iPad mini/Air/Pro 11): the stage fills the whole area and the inventory/menu float over its edges with a fade (solid at the screen edge → clear at the stage); the SVG is offset so the point sits in the middle of the open area. Shapes are ~50% larger on an iPad mini. Portrait ≤900px: the stage is taller than its row and runs on under the menu sheet's faded top; rows fade out as they scroll up into it. No backdrop-filter (CPU blur on iPad). *Why: the owner found the play area too small on smaller iPads and wanted the menus to be part of it.*

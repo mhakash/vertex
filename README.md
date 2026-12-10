@@ -1,7 +1,7 @@
 # Vertex
 
 A minimalist, menu-driven incremental management game about abstract geometry.
-Start with a single point; build up to the perfect Sphere.
+Start with a single point; build up to the perfect Sphere — and beyond it, to the Hypersphere.
 
 TypeScript · Vite · SVG · Web Audio. No framework.
 

@@ -22,15 +22,26 @@ export type ShapeId =
   | 'icosahedron'
   | 'dodecahedron'
   | 'circle'
-  | 'sphere';
+  | 'sphere'
+  | 'golden_spiral'
+  | 'penrose'
+  | 'koch'
+  | 'sierpinski'
+  | 'mandelbrot'
+  | 'tesseract'
+  | 'cell24'
+  | 'cell600'
+  | 'hypersphere';
 
 const KNOWN_IDS: readonly ShapeId[] = [
   'dot', 'line', 'triangle', 'square', 'pentagon', 'hexagon', 'tetrahedron',
   'cube', 'octahedron', 'icosahedron', 'dodecahedron', 'circle', 'sphere',
+  'golden_spiral', 'penrose', 'koch', 'sierpinski', 'mandelbrot',
+  'tesseract', 'cell24', 'cell600', 'hypersphere',
 ];
 
-export type ShapeGroup = 'origin' | 'plane' | 'solid' | 'limit';
-const GROUPS: readonly ShapeGroup[] = ['origin', 'plane', 'solid', 'limit'];
+export type ShapeGroup = 'origin' | 'plane' | 'solid' | 'limit' | 'pattern' | 'fractal' | 'hyper';
+export const GROUPS: readonly ShapeGroup[] = ['origin', 'plane', 'solid', 'limit', 'pattern', 'fractal', 'hyper'];
 
 export interface ShapeDef {
   id: ShapeId;
