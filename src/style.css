@@ -236,21 +236,72 @@ h3 { margin: 12px 0 6px; font-size: 11px; font-weight: 500; color: var(--muted);
 .dev-check { display: inline-flex; align-items: center; gap: 4px; }
 .dev-info { margin: 10px 0 0; color: var(--muted); font-size: 11px; line-height: 1.5; white-space: pre-wrap; }
 
-/* ── Small screens: stage on top, panels below ── */
+/* ── Tablets & smaller: compact inventory rows (the desktop sizes felt oversized on an iPad) ── */
+@media (max-width: 1280px) {
+  .inv-row { grid-template-columns: 18px 1fr auto auto; gap: 8px; padding: 5px 4px; }
+  .inv-row .icon { width: 17px; height: 17px; }
+  .inv-name { font-size: 12px; }
+  .inv-rate { font-size: 10px; }
+  .inv-count { font-size: 14px; font-weight: 400; }
+  .btn-sell { font-size: 10px; padding: 2px 6px; }
+}
+
+/* ── Tablets (landscape): the stage fills the whole area, the panels float over its edges ──
+   The outer orbits run on under the panels, which fade from solid at the screen edge to clear
+   at the stage, so menus and stage read as one space. The SVG is shifted so the center sits in
+   the middle of the open area (panels have different widths). No backdrop-filter: iPad Safari
+   would blur the animated stage on the CPU every frame. */
+@media (min-width: 901px) and (max-width: 1280px) {
+  #layout { --inv-w: 220px; --menu-w: 300px; grid-template-columns: var(--inv-w) 1fr var(--menu-w); }
+  #stage-wrap { grid-column: 1 / -1; grid-row: 1; z-index: 0; }
+  #stage { position: absolute; top: 0; bottom: 0; left: calc(var(--inv-w) - var(--menu-w)); width: calc(100% + var(--menu-w) - var(--inv-w)); height: 100%; }
+  #inventory, #menu { position: relative; z-index: 1; border: none; }
+  #inventory { padding-right: 28px; background: linear-gradient(to right, rgba(7, 8, 12, 0.94) 0%, rgba(7, 8, 12, 0.82) 72%, rgba(7, 8, 12, 0) 100%); }
+  #menu { padding-left: 28px; background: linear-gradient(to left, rgba(7, 8, 12, 0.94) 0%, rgba(7, 8, 12, 0.82) 78%, rgba(7, 8, 12, 0) 100%); }
+}
+
+/* ── Small screens / tablets in portrait: stage on top, menus in a sheet that overlaps it ──
+   The stage is taller than its share and runs on under the sheet's faded top edge; only the
+   sheet scrolls, and its content fades out as it scrolls up into the stage. */
 @media (max-width: 900px) {
   #app { grid-template-rows: auto 1fr; }
+  #app { grid-template-columns: minmax(0, 1fr); }
   #topbar { flex-wrap: wrap; gap: 12px; padding: 8px 12px; }
-  /* The stage stays put; only the menus below it scroll. */
-  #layout { grid-template-columns: 1fr; grid-template-rows: minmax(0, 45fr) minmax(0, 55fr); }
-  #stage-wrap { grid-column: 1; grid-row: 1; border-bottom: 1px solid var(--line-strong); }
+  #resources { flex-wrap: wrap; gap: 8px 20px; align-items: center; }
+  #layout { grid-template-columns: 1fr; grid-template-rows: minmax(0, 44fr) minmax(0, 56fr); }
+  #stage-wrap { grid-column: 1; grid-row: 1 / -1; z-index: 0; }
+  #stage { height: calc(100% * 58 / 100); }
   #panels {
-    display: block; grid-column: 1; grid-row: 2; min-height: 0;
+    display: block; grid-column: 1; grid-row: 2; min-height: 0; position: relative; z-index: 1;
     overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
     padding-bottom: env(safe-area-inset-bottom);
+    background: linear-gradient(to bottom, rgba(7, 8, 12, 0) 0, rgba(7, 8, 12, 0.85) 64px, rgba(7, 8, 12, 0.94) 160px);
+    background-attachment: local;
   }
-  #inventory, #menu { border: none; border-top: 1px solid var(--line); overflow: visible; }
-  #inventory:first-child { border-top: none; }
+  /* Sticky fade at the sheet's top: rows scrolling up dissolve into the stage. */
+  #panels::before {
+    content: ''; display: block; position: sticky; top: 0; z-index: 2; height: 36px; margin-bottom: -36px;
+    background: linear-gradient(to bottom, rgba(7, 8, 12, 0.9), rgba(7, 8, 12, 0)); pointer-events: none;
+  }
+  #panels > aside:first-of-type { padding-top: 40px; }
+  #inventory, #menu { border: none; overflow: visible; }
+  #menu { border-top: 1px solid var(--line); }
+
+  /* Build / Forms tabs: once both exist, the sheet shows one at a time. The tab bar stays
+     pinned at the sheet's top and carries the fade itself. */
+  #sheet-tabs:not([hidden]) {
+    display: flex; gap: 4px; position: sticky; top: 0; z-index: 3; padding: 10px 16px 0;
+    border-bottom: 1px solid var(--line);
+    background: linear-gradient(to bottom, rgba(7, 8, 12, 0.55), rgba(7, 8, 12, 0.92));
+  }
+  #panels.tabbed::before { display: none; }
+  #panels.tabbed > .panel { padding-top: 12px; }
+  #panels.tabbed #menu { border-top: none; }
+  #panels.tabbed #inventory > h2 { display: none; }
+  #panels.tabbed:not(.show-forms) #inventory,
+  #panels.tabbed.show-forms #menu { display: none; }
 }
+#sheet-tabs { display: none; }
 
 /* ── Lattice button (top bar) ── */
 .lattice-btn {

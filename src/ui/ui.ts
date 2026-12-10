@@ -99,6 +99,7 @@ export class UI {
   private slots: SlotRow[] = [];
   private tabBtns = {} as Record<Tab, HTMLButtonElement>;
   private tabPanes = {} as Record<Tab, HTMLElement>;
+  private sheetTabs!: HTMLElement;
 
   constructor(
     private game: Game,
@@ -109,6 +110,7 @@ export class UI {
     this.buildInventory();
     this.buildConstructor();
     this.buildTabs();
+    this.buildSheetTabs();
     game.events.on('reveal', (e) => e.message && this.toast(e.message));
     game.events.on('fail', (e) => this.toast(e.reason, 'warn'));
     game.events.on('skill', (e) => {
@@ -168,7 +170,9 @@ export class UI {
     ]);
     this.latticeBtn.hidden = true;
     this.latticeBtn.addEventListener('click', () => this.lattice.toggle());
-    res.append(this.latticeBtn);
+    // Its own spot beside the top-right buttons, not after the resources: the Energy and
+    // Insight numbers change width all the time and would keep pushing it around.
+    $('topbar').insertBefore(this.latticeBtn, document.querySelector('#topbar .top-actions'));
   }
 
   private buildInventory(): void {
@@ -308,6 +312,26 @@ export class UI {
     this.setTab('build');
   }
 
+  /** Small screens: Build and Forms share the menu sheet as two tabs (CSS shows one at a time). */
+  private buildSheetTabs(): void {
+    const panels = $('panels');
+    this.sheetTabs = $('sheet-tabs');
+    const btns: HTMLButtonElement[] = [];
+    const mk = (label: string, forms: boolean) => {
+      const b = h('button', { class: 'tab', text: label });
+      b.addEventListener('click', () => {
+        panels.classList.toggle('show-forms', forms);
+        for (const x of btns) x.classList.toggle('active', x === b);
+        panels.scrollTop = 0;
+      });
+      btns.push(b);
+      this.sheetTabs.append(b);
+    };
+    mk('Build', false);
+    mk('Forms', true);
+    btns[0].classList.add('active');
+  }
+
   private setTab(tab: Tab): void {
     for (const t of Object.keys(this.tabBtns) as Tab[]) {
       this.tabBtns[t].classList.toggle('active', t === tab);
@@ -353,6 +377,12 @@ export class UI {
 
     // Constructor
     reveal($('constructor'), !!rv.line);
+    // Tabs only once there's something on both sides.
+    const tabs = !!rv.dot && !!rv.line;
+    if (tabs === this.sheetTabs.hidden) {
+      reveal(this.sheetTabs, tabs);
+      $('panels').classList.toggle('tabbed', tabs);
+    }
     this.syncSlotRows();
     const auto = eco.canRepeat(s);
     s.slots.forEach((slot, i) => {
