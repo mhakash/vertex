@@ -316,6 +316,16 @@ export class UI {
     reveal(this.insightBox, !!rv.sell);
     setText(this.insightVal, fmt(s.insight));
 
+    // Lattice
+    reveal(this.latticeBtn, !!rv.lattice);
+    this.latticeBtn.classList.toggle('badge', !this.lattice.isOpen && sk.anySkillAffordable(s));
+    this.latticeBtn.classList.toggle('active', this.lattice.isOpen);
+    this.lattice.update();
+
+    // The Lattice covers the panels: updating them would only repaint what nobody sees
+    // (noticeable on low-end iPads). They catch up within 0.1 s of closing it.
+    if (this.lattice.isOpen) return;
+
     // Inventory
     reveal(this.invTitle, !!rv.dot);
     for (const id of SHAPE_IDS) {
@@ -348,12 +358,6 @@ export class UI {
       r.repeat.classList.toggle('on', slot.repeat);
       r.cancel.hidden = !job;
     });
-
-    // Tabs
-    reveal(this.latticeBtn, !!rv.lattice);
-    this.latticeBtn.classList.toggle('badge', !this.lattice.isOpen && sk.anySkillAffordable(s));
-    this.latticeBtn.classList.toggle('active', this.lattice.isOpen);
-    this.lattice.update();
 
     // Shape rows
     const hasFree = this.game.freeSlot() >= 0;
@@ -413,6 +417,7 @@ export class UI {
       setText(this.latticeTimer, fmtTime(Math.max(0, r.duration - r.elapsed)));
       this.latticeBtn.title = `Proving ${SKILL_MAP[r.node].name} — open the Lattice (L)`;
     }
+    if (this.lattice.isOpen) return; // slot bars are under the overlay
     s.slots.forEach((slot, i) => {
       const r = this.slots[i];
       if (!r) return;

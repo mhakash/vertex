@@ -18,6 +18,17 @@ import { h, setText } from '../ui/dom';
 import { perf } from '../perf';
 
 const DEV_KEY = 'vertex.dev';
+const RECT_KEY = 'vertex.dev.rect';
+const MIN_W = 220;
+const MIN_H = 120;
+
+interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+  min: boolean;
+}
 
 export function devEnabled(): boolean {
   const q = new URLSearchParams(location.search).get('dev');
@@ -43,6 +54,8 @@ export class DevTools {
     });
     this.panel.hidden = localStorage.getItem('vertex.dev.open') !== '1';
     this.build();
+    this.applyRect();
+    window.addEventListener('resize', () => this.applyRect());
     Object.assign(window, {
       vertex: { game, eco, get state() { return game.state; }, skip: (sec: number) => game.simulate(sec) },
     });
@@ -51,6 +64,69 @@ export class DevTools {
   toggle(): void {
     this.panel.hidden = !this.panel.hidden;
     localStorage.setItem('vertex.dev.open', this.panel.hidden ? '0' : '1');
+    if (!this.panel.hidden) this.applyRect();
+  }
+
+  // ───────────── floating window: drag, resize, minimize ─────────────
+  //
+  // Pointer events (not CSS `resize`) so it works with touch on iPad/phones.
+
+  private rect: Rect = this.loadRect();
+
+  private loadRect(): Rect {
+    const def: Rect = { x: 12, y: window.innerHeight - 12 - Math.min(520, window.innerHeight * 0.7), w: 330, h: Math.min(520, window.innerHeight * 0.7), min: false };
+    try {
+      return { ...def, ...JSON.parse(localStorage.getItem(RECT_KEY) ?? '{}') };
+    } catch {
+      return def;
+    }
+  }
+
+  /** Clamp into the viewport (it may have rotated or shrunk) and apply. */
+  private applyRect(): void {
+    const r = this.rect;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    r.w = Math.max(MIN_W, Math.min(r.w, vw - 8));
+    r.h = Math.max(MIN_H, Math.min(r.h, vh - 8));
+    // Keep it fully on screen (after rotation too), with the header always reachable.
+    r.x = Math.max(0, Math.min(r.x, vw - r.w));
+    r.y = Math.max(0, Math.min(r.y, vh - (r.min ? 40 : r.h)));
+    const st = this.panel.style;
+    st.left = `${r.x}px`;
+    st.top = `${r.y}px`;
+    st.width = `${r.w}px`;
+    st.height = r.min ? '' : `${r.h}px`;
+    this.panel.classList.toggle('min', r.min);
+  }
+
+  private saveRect(): void {
+    localStorage.setItem(RECT_KEY, JSON.stringify(this.rect));
+  }
+
+  /** Track one pointer from `el` and report the movement since pointerdown. */
+  private dragHandle(el: HTMLElement, onMove: (dx: number, dy: number, start: Rect) => void): void {
+    el.addEventListener('pointerdown', (e) => {
+      if ((e.target as HTMLElement).closest('button')) return;
+      e.preventDefault();
+      el.setPointerCapture(e.pointerId);
+      const sx = e.clientX;
+      const sy = e.clientY;
+      const start = { ...this.rect };
+      const move = (ev: PointerEvent) => {
+        onMove(ev.clientX - sx, ev.clientY - sy, start);
+        this.applyRect();
+      };
+      const up = () => {
+        el.removeEventListener('pointermove', move);
+        el.removeEventListener('pointerup', up);
+        el.removeEventListener('pointercancel', up);
+        this.saveRect();
+      };
+      el.addEventListener('pointermove', move);
+      el.addEventListener('pointerup', up);
+      el.addEventListener('pointercancel', up);
+    });
   }
 
   private build(): void {
@@ -86,10 +162,51 @@ export class DevTools {
       btn(`+10 ${SHAPES[id].name}`, () => (s().shapes[id] += 10)),
     ]);
 
+    // Lattice diagnostics: switch parts of the tree off to find what costs frames on a device
+    // (Safari's paint cost can't be measured from JS). Each adds a `diag-*` class on #lattice.
+    const diags: [string, string, string][] = [
+      ['guides', 'Rings', 'dashed ring guides and branch names'],
+      ['edges', 'Edges', 'lines between nodes'],
+      ['text', 'Text', 'node labels, glyphs, levels'],
+      ['pips', 'Pips', 'rank dots around nodes'],
+      ['anim', 'Anims', 'all CSS animations and transitions'],
+      ['card', 'Card fx', "the card's shadow and see-through background"],
+      ['bg', 'Backdrop', "the overlay's radial gradient"],
+      ['layer', 'GPU layer', 'the tree as its own GPU layer (off = old behaviour)'],
+    ];
+    const diagBtns = diags.map(([key, label, what]) => {
+      const b = btn(label, () => {
+        const on = b.classList.toggle('on');
+        document.getElementById('lattice')?.classList.toggle(`diag-no-${key}`, !on);
+      }, `Show/hide ${what}`);
+      b.classList.add('on');
+      return b;
+    });
+
     this.info = h('pre', { class: 'dev-info' });
 
-    this.panel.append(
-      h('div', { class: 'dev-header' }, [h('strong', { text: 'DEV MODE' }), btn('×', () => this.toggle())]),
+    const minBtn = btn('–', () => {
+      this.rect.min = !this.rect.min;
+      this.applyRect();
+      this.saveRect();
+    }, 'Minimize / restore');
+    const header = h('div', { class: 'dev-header', title: 'Drag to move' }, [
+      h('strong', { text: 'DEV MODE' }),
+      h('span', { class: 'dev-header-btns' }, [minBtn, btn('×', () => this.toggle(), 'Close (`)')]),
+    ]);
+    this.dragHandle(header, (dx, dy, s0) => {
+      this.rect.x = s0.x + dx;
+      this.rect.y = s0.y + dy;
+    });
+    const grip = h('div', { class: 'dev-grip', title: 'Drag to resize' });
+    this.dragHandle(grip, (dx, dy, s0) => {
+      this.rect.w = s0.w + dx;
+      this.rect.h = s0.h + dy;
+    });
+
+    const body = h('div', { class: 'dev-body' });
+    this.panel.append(header, body, grip);
+    body.append(
       section('Time', this.pauseBtn, ...this.speedBtns),
       section('Skip (simulated)', ...skips.map(([l, sec]) => btn(l, () => g.simulate(sec)))),
       section('Construct', instantLabel, btn('Finish builds', () => g.completeBuilds())),
@@ -102,6 +219,7 @@ export class DevTools {
         btn('+100 ◇', () => (s().insight += 100)),
       ),
       section('Shapes', ...shapeBtns),
+      section('Lattice parts (off = hidden, to find what costs fps)', ...diagBtns),
       section(
         'Unlock',
         btn('Reveal all', () => g.revealAll()),
@@ -157,7 +275,7 @@ export class DevTools {
     setText(
       this.info,
       [
-        `fps        ${perf.fps.toFixed(0)}   js ${perf.workAvg.toFixed(2)}ms avg, ${perf.workMax.toFixed(1)}ms max${g.state.settings.powerSaver ? '   (power saver)' : ''}`,
+        `fps        ${perf.fps.toFixed(0)}   js ${perf.workAvg.toFixed(2)}ms avg, ${perf.workMax.toFixed(1)}ms max\n           worst frame gap ${perf.gapMax.toFixed(0)}ms (last 1s), ${perf.gapPeak.toFixed(0)}ms (last 5s)${g.state.settings.powerSaver ? '   (power saver)' : ''}`,
         `play time  ${fmtTime(st.stats.playTime)}`,
         `E/s        ${fmt(eco.energyPerSecond(st))}`,
         `dots/s     ${fmt(eco.pulseRate(st))}`,

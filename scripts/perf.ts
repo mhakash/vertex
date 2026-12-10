@@ -43,13 +43,15 @@ async function metrics(): Promise<Record<string, number>> {
   return Object.fromEntries(metrics.map((m) => [m.name, m.value]));
 }
 
-async function measure(name: string, p: Page) {
+/** `during` runs while measuring (e.g. a drag); it must stop once `until` has passed. */
+async function measure(name: string, p: Page, during?: (until: number) => Promise<void>) {
   await p.waitForTimeout(1000); // settle
   const f0 = await p.evaluate(() => (window as any).vertexPerf?.frames ?? 0);
   const m0 = await metrics();
   const c0 = await totalCpu(bcdp);
   const t0 = Date.now();
-  await p.waitForTimeout(SECS * 1000);
+  if (during) await during(t0 + SECS * 1000);
+  else await p.waitForTimeout(SECS * 1000);
   const wall = (Date.now() - t0) / 1000;
   const c1 = await totalCpu(bcdp);
   const m1 = await metrics();
@@ -80,6 +82,21 @@ try {
 
   await page.keyboard.press('l');
   await measure('lattice open', page);
+  // Tap a node (detail card shows), then tap empty space (card closes).
+  await page.locator('.lat-node.open').first().click();
+  await measure('lattice + card', page);
+  const box = (await page.locator('.lattice-pan').boundingBox())!;
+  await page.mouse.click(box.x + 30, box.y + box.height - 30);
+  await measure('lattice, card closed', page);
+  // Drag the tree around in circles (like a finger panning on a tablet).
+  await measure('lattice drag', page, async (until) => {
+    const cx = box.x + box.width / 2;
+    const cy = box.y + box.height / 2;
+    await page.mouse.move(cx, cy);
+    await page.mouse.down();
+    for (let i = 0; Date.now() < until; i++) await page.mouse.move(cx + Math.cos(i / 10) * 150, cy + Math.sin(i / 10) * 150);
+    await page.mouse.up();
+  });
   await page.keyboard.press('Escape');
   await page.keyboard.press('Escape');
 

@@ -3,6 +3,14 @@
 Newest first. Each entry records **what** changed and **why** (the owner's feedback),
 so future work doesn't undo deliberate decisions.
 
+## Unreleased — Tablet & phone layout, floating dev panel
+- **Small screens (≤900px, e.g. iPad portrait, phones): the stage stays pinned on top and only the menus below it scroll** (`#panels`). Before, the whole page scrolled and the stage went out of view. *Why: the owner tests on an iPad.*
+- `100dvh` instead of `100vh` so iOS Safari's toolbars don't cut off the bottom.
+- **Lattice ring guides are solid, not dashed** (a dashed ring is ~500 dashes Safari strokes on the CPU on every repaint they cross). Dev panel: "Lattice parts" switches to hide parts of the tree on a device, and a "worst frame gap" readout (one stall, not the 1 s fps average). *Why: on the owner's 6th-gen iPad, dragging or closing the card stalled up to ~800 ms with JS at ~4 ms, i.e. Safari painting.*
+- **Lattice pans on the GPU**: the tree is one layer (`.lattice-world`) moved by a CSS transform, instead of an SVG `transform` that repainted the whole tree on every drag frame. It's redrawn once after a zoom settles, so it stays sharp. The Lattice has no SVG filters any more (maxed, proving and burst glows are stroke width now; origin halo is a soft disc). The zoom is baked into the SVG's size once it settles, so the layer is only as big as what's shown (~25 MB instead of ~70 MB on a 2 GB iPad). Panels under the Lattice stop updating while it's open. `npm run perf` has a "lattice drag" scenario (headless drag CPU ~37% → ~23%). *Why: on the owner's iPad, dragging the Lattice, or closing the card, fell to ~7 fps.*
+- **Lattice card closes without a stall on iPad**: it's hidden with `visibility` (class `closed`) instead of `display: none`, so it keeps its GPU layer and closing needs no layout or repaint of the tree behind it. The Lattice also caches its size (updated on open/resize) and the card's size (ResizeObserver) instead of reading layout every frame. `npm run perf` gained "lattice + card" and "card closed" scenarios. *Why: on the owner's iPad, closing the card froze for a moment (fps counter fell from 30 to 13–15).*
+- **Dev panel is a floating window**: drag by its header, resize from the bottom-right grip (works with touch), minimize (–), and the content scrolls. Position and size are remembered (`vertex.dev.rect`) and kept on screen after rotation.
+
 ## Unreleased — Power & heat
 - **The stage glow is one blur pass** (`#glow-stage`, fixed to the viewBox) instead of one filter per shape layer (~15 full-stage blurs every frame). Looks the same.
 - **Frame rate capped at 60 fps** (120 Hz ProMotion screens drew twice as often for nothing); the stage isn't drawn while the Lattice covers it.

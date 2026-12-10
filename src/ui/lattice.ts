@@ -67,8 +67,23 @@ function nodeName(n: SkillNode, rank: number): string {
 
 export class Lattice {
   readonly el: HTMLElement;
+  /** Full-overlay input surface; the camera moves `world` inside it. */
+  private pan: HTMLElement;
+  /**
+   * The whole tree at world scale, in its own GPU layer. The camera is a CSS transform on
+   * this layer, so panning/zooming moves already-drawn pixels instead of repainting the SVG
+   * (on iPad, a repaint of the full tree took long enough to drop to single-digit fps).
+   */
+  private world: HTMLElement;
   private svgEl: SVGSVGElement;
   private viewport: SVGGElement;
+  /**
+   * Zoom baked into the SVG's own size. The layer is drawn at this scale; the CSS transform only
+   * adds the difference while a zoom eases. Keeps the layer as small as what's shown (memory on
+   * 2 GB iPads) and sharp after zooming in.
+   */
+  private rasterK = 1;
+  private worldW: number;
   private views = new Map<string, NodeView>();
   private selected: string | null = null;
   /** Camera actually shown, and where it is easing to. */
@@ -93,6 +108,12 @@ export class Lattice {
     bar: HTMLElement;
   };
   private costKey = '';
+  /**
+   * Overlay size, cached: reading layout every frame (getBoundingClientRect, offsetWidth)
+   * forces a synchronous layout whenever anything changed, which iPad Safari pays dearly for.
+   */
+  private box = new DOMRect();
+  private cardSize = { w: 300, h: 0 };
   private fxLayer!: SVGGElement;
   private fx: { el: SVGCircleElement; start: number; dur: number; r0: number; r1: number }[] = [];
   isOpen = false;
@@ -115,12 +136,21 @@ export class Lattice {
     close.addEventListener('click', () => this.close());
     head.append(close);
 
-    this.svgEl = svg('svg', { class: 'lattice-svg' });
+    const W = Math.ceil(2 * RING * (MAX_RING + 1.3)); // outer ring + branch labels
+    this.svgEl = svg('svg', { class: 'lattice-svg', viewBox: `${-W / 2} ${-W / 2} ${W} ${W}` });
     this.viewport = svg('g', {}, this.svgEl);
+    this.world = h('div', { class: 'lattice-world' }, [this.svgEl as unknown as HTMLElement]);
+    this.worldW = W;
+    this.setRaster(1);
+    this.pan = h('div', { class: 'lattice-pan' }, [this.world]);
     this.buildTree();
     this.buildDetail();
-    this.el.append(this.svgEl, head, this.detail.root);
+    this.el.append(this.pan, head, this.detail.root);
     this.bindInput();
+    new ResizeObserver(([e]) => {
+      const b = e.borderBoxSize?.[0];
+      this.cardSize = b ? { w: b.inlineSize, h: b.blockSize } : { w: this.detail.root.offsetWidth, h: this.detail.root.offsetHeight };
+    }).observe(this.detail.root);
 
     game.events.on('skill', (e) => {
       const v = this.views.get(e.id);
@@ -147,7 +177,7 @@ export class Lattice {
         this.fit(false);
         e.preventDefault();
       } else if (k === '+' || k === '=' || k === '-' || k === '_') {
-        const r = this.svgEl.getBoundingClientRect();
+        const r = this.box;
         this.zoomAt(r.width / 2, r.height / 2, k === '+' || k === '=' ? 1.25 : 0.8);
       }
     });
@@ -158,6 +188,7 @@ export class Lattice {
   open(): void {
     this.isOpen = true;
     this.el.hidden = false;
+    this.box = this.pan.getBoundingClientRect();
     this.update();
     this.fit(true);
     this.lastT = performance.now();
@@ -207,7 +238,8 @@ export class Lattice {
     // Origin
     const origin = svg('g', { class: 'lat-origin' }, this.viewport);
     svg('circle', { r: 30, class: 'lat-origin-halo' }, origin);
-    svg('circle', { r: 9, fill: '#e8f4ff', filter: 'url(#glow)' }, origin);
+    svg('circle', { r: 14, fill: '#e8f4ff', opacity: 0.18 }, origin);
+    svg('circle', { r: 9, fill: '#e8f4ff' }, origin);
     const nodeLayer = svg('g', { class: 'lat-nodes' }, this.viewport);
     this.fxLayer = svg('g', { class: 'lat-fx' }, this.viewport);
 
@@ -298,7 +330,9 @@ export class Lattice {
       bar,
       btn,
     ]);
-    root.hidden = true;
+    // Closed with a class (visibility), never display:none: the card keeps its GPU layer,
+    // so hiding it needs no layout and no repaint of the tree under it (a long stall on iPad).
+    root.classList.add('closed');
     this.detail = { root, icon, name, meta, flavor, now, next, cost, btn, time, bar: bar.firstElementChild as HTMLElement };
   }
 
@@ -308,12 +342,12 @@ export class Lattice {
     let down: { id: number; x: number; y: number; vx: number; vy: number } | null = null;
     let moved = false;
 
-    this.svgEl.addEventListener('pointerdown', (e) => {
+    this.pan.addEventListener('pointerdown', (e) => {
       down = { id: e.pointerId, x: e.clientX, y: e.clientY, vx: this.target.x, vy: this.target.y };
       moved = false;
-      this.svgEl.setPointerCapture(e.pointerId);
+      this.pan.setPointerCapture(e.pointerId);
     });
-    this.svgEl.addEventListener('pointermove', (e) => {
+    this.pan.addEventListener('pointermove', (e) => {
       if (!down || down.id !== e.pointerId) return;
       const dx = e.clientX - down.x;
       const dy = e.clientY - down.y;
@@ -324,7 +358,7 @@ export class Lattice {
         this.applyView();
       }
     });
-    this.svgEl.addEventListener('pointerup', (e) => {
+    this.pan.addEventListener('pointerup', (e) => {
       if (!down || down.id !== e.pointerId) return;
       down = null;
       if (moved) return;
@@ -333,22 +367,26 @@ export class Lattice {
       const id = target?.getAttribute('data-node') ?? null;
       this.select(id && this.views.get(id)?.g.classList.contains('open') ? id : null);
     });
-    this.svgEl.addEventListener('pointercancel', () => (down = null));
-    this.svgEl.addEventListener(
+    this.pan.addEventListener('pointercancel', () => (down = null));
+    this.pan.addEventListener(
       'wheel',
       (e) => {
         e.preventDefault();
-        const r = this.svgEl.getBoundingClientRect();
+        const r = this.box;
         this.zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.0015));
       },
       { passive: false },
     );
-    window.addEventListener('resize', () => this.isOpen && this.applyView());
+    window.addEventListener('resize', () => {
+      if (!this.isOpen) return;
+      this.box = this.pan.getBoundingClientRect();
+      this.applyView();
+    });
   }
 
   /** Zoom the target camera by `factor`, keeping the point under (sx, sy) (svg px) in place. */
   private zoomAt(sx: number, sy: number, factor: number): void {
-    const r = this.svgEl.getBoundingClientRect();
+    const r = this.box;
     const cx = sx - r.width / 2;
     const cy = sy - r.height / 2;
     const t = this.target;
@@ -405,9 +443,25 @@ export class Lattice {
       v.k += (t.k - v.k) * a;
       this.applyView();
     }
+    if (settled && !kv.x && !kv.y) this.sharpen();
     this.animateResearch(now / 1000);
     this.placeCard();
     this.raf = requestAnimationFrame((n) => this.frame(n));
+  }
+
+  /** Once a zoom has settled, redraw the tree at the new scale (one repaint) so it's sharp. */
+  private sharpen(): void {
+    if (Math.abs(this.view.k - this.rasterK) < 0.02) return;
+    this.setRaster(this.view.k);
+    this.applyView();
+  }
+
+  private setRaster(k: number): void {
+    this.rasterK = k;
+    const w = Math.round(this.worldW * k);
+    this.svgEl.setAttribute('width', String(w));
+    this.svgEl.setAttribute('height', String(w));
+    Object.assign(this.world.style, { width: `${w}px`, height: `${w}px`, marginLeft: `${-w / 2}px`, marginTop: `${-w / 2}px` });
   }
 
   /** Keep the tree on screen: the view center may not leave the outermost ring. */
@@ -420,7 +474,7 @@ export class Lattice {
 
   /** Fit the view to the currently visible part of the tree (instant on open, eased on Space). */
   private fit(instant: boolean): void {
-    const r = this.svgEl.getBoundingClientRect();
+    const r = this.box;
     let minX = -60, maxX = 60, minY = -60, maxY = 60;
     for (const v of this.views.values()) {
       if (v.g.classList.contains('hidden')) continue;
@@ -437,14 +491,15 @@ export class Lattice {
     this.target = { x: -cx * k, y: -cy * k + 20, k };
     if (instant) {
       this.view = { ...this.target };
+      this.setRaster(k);
       this.applyView();
     }
   }
 
   private applyView(): void {
-    const r = this.svgEl.getBoundingClientRect();
     const { x, y, k } = this.view;
-    this.viewport.setAttribute('transform', `translate(${(r.width / 2 + x).toFixed(1)} ${(r.height / 2 + y).toFixed(1)}) scale(${k.toFixed(3)})`);
+    // The world layer is centered in the overlay; (x, y) is the screen offset of the world origin.
+    this.world.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) scale(${(k / this.rasterK).toFixed(4)})`;
   }
 
   /**
@@ -491,7 +546,7 @@ export class Lattice {
 
   /** Screen position (px, relative to the overlay) of a node under the current view. */
   private screenPos(v: NodeView): { x: number; y: number } {
-    const r = this.svgEl.getBoundingClientRect();
+    const r = this.box;
     return { x: r.width / 2 + this.view.x + v.x * this.view.k, y: r.height / 2 + this.view.y + v.y * this.view.k };
   }
 
@@ -502,11 +557,10 @@ export class Lattice {
   private placeCard(): void {
     const card = this.detail.root;
     const v = this.selected ? this.views.get(this.selected) : null;
-    if (!v || card.hidden) return;
-    const r = this.svgEl.getBoundingClientRect();
+    if (!v) return;
+    const r = this.box;
     const p = this.screenPos(v);
-    const w = card.offsetWidth;
-    const hgt = card.offsetHeight;
+    const { w, h: hgt } = this.cardSize;
     const M = 12; // margin from the overlay edges
     const top0 = 48; // keep clear of the title row
     const gap = 34 * this.view.k + 12; // node radius + breathing room
@@ -534,7 +588,7 @@ export class Lattice {
   private bringIntoView(id: string): void {
     const v = this.views.get(id);
     if (!v) return;
-    const r = this.svgEl.getBoundingClientRect();
+    const r = this.box;
     const card = this.detail.root;
     const k = this.target.k;
     const need = 34 * k + 12 + card.offsetWidth; // node + card beside it
@@ -610,7 +664,7 @@ export class Lattice {
   private updateDetail(): void {
     const d = this.detail;
     const id = this.selected;
-    d.root.hidden = !id;
+    d.root.classList.toggle('closed', !id);
     if (!id) return;
     const s = this.game.state;
     const n = SKILL_MAP[id];

@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>Vertex</title>
   </head>
   <body>
@@ -18,15 +18,18 @@
         </div>
       </header>
       <main id="layout">
-        <aside id="inventory" class="panel"></aside>
         <section id="stage-wrap">
           <svg id="stage" xmlns="http://www.w3.org/2000/svg"></svg>
         </section>
-        <aside id="menu" class="panel">
-          <div id="constructor"></div>
-          <nav id="tabs"></nav>
-          <div id="tab-content"></div>
-        </aside>
+        <!-- display: contents on wide screens (three columns); the one scroll area on small screens -->
+        <div id="panels">
+          <aside id="inventory" class="panel"></aside>
+          <aside id="menu" class="panel">
+            <div id="constructor"></div>
+            <nav id="tabs"></nav>
+            <div id="tab-content"></div>
+          </aside>
+        </div>
       </main>
       <div id="toasts"></div>
       <div id="dev-panel" hidden></div>

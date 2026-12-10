@@ -66,7 +66,7 @@ Notes:
 ## 4. Architecture
 
 ```
-index.html           static shell: #topbar, #inventory, #stage (svg), #menu, #toasts, #dev-panel
+index.html           static shell: #topbar, #stage-wrap, #panels (#inventory + #menu), #toasts, #dev-panel
 src/
   main.ts            wiring: Game + Stage + UI + Synth + DevTools, main loop (fps cap), autosave, visibility pause
   perf.ts            runtime counters (fps, JS ms/frame) → dev panel, window.vertexPerf
@@ -138,7 +138,7 @@ scripts/
 - Position: polar, `radius = ring × 130`, `angle = branchAngle + lane × 100 / radius`. Check new nodes visually for overlap (`npm run smoke` → `05-lattice-full.png`).
 - **Effects are declarative.** To add a new effect kind: extend the `Effect` union and `EFFECT_KINDS`/`parseEffect()` in `data/skills.ts` → `apply()` in `core/skills.ts` → `describeEffect()` → consume it in `economy.ts`.
 - `mods(s)` is cached per state object and keyed on `s.skillRev`. **Any code that changes `s.skills` must do `s.skillRev++`** (dev tools do this).
-- View (`ui/lattice.ts`): the camera eases `view` toward `target` in its own rAF loop while open (`frame()`); WASD/arrow keys move `target` (tuned by `CAM`); dragging (any pointer) sets both. The owner rejected edge-panning and mouse-without-drag, so don't bring them back. The detail card is placed beside the selected node every frame (`placeCard()`); don't give it CSS `transform` animations, the inline transform positions it.
+- View (`ui/lattice.ts`): the camera eases `view` toward `target` in its own rAF loop while open (`frame()`); WASD/arrow keys move `target` (tuned by `CAM`); dragging (any pointer) sets both. The camera is a CSS transform on `.lattice-world` (the whole SVG at world size, its own GPU layer), not an SVG `transform`, so panning never repaints the tree; Zoom is baked into the SVG's size (`setRaster`) once it settles (`sharpen()`); the CSS scale only covers the difference while easing, so the layer is never bigger than what's shown. While the Lattice is open, `ui.update()`/`ui.frame()` skip the panels under it. Input listens on `.lattice-pan`. The owner rejected edge-panning and mouse-without-drag, so don't bring them back. The detail card is placed beside the selected node every frame (`placeCard()`); don't give it CSS `transform` animations, the inline transform positions it.
 - **Timed research**: `buySkill()` pays and starts `state.research` (one at a time); `update()` advances it and `finishResearch()` adds the rank, bumps `skillRev` and emits `skill`. So `skill` means *completed*; `researchStart`/`researchCancel` mark the rest. `canBuySkill` is false while anything is being proven. Durations: `sk.researchTime()` (economy.json `research`, node `time`). Dev "Finish builds" and instant builds also apply to research. The Lattice animates it in `animateResearch()`; the top-bar button in `UI.frame()`.
 - Visibility: `open` (prerequisites met), `unknown` (shown as "?", one step away), `hidden`. `revealKey` hides a node until a reveal key is set.
 
@@ -167,7 +167,8 @@ scripts/
 ## 6. Dev mode
 
 - Automatic under `npm run dev`. In production builds use the `?dev` URL param (saved in localStorage; `?dev=0` turns it off).
-- Panel (` key): pause/speed 1–50×, skip +10s…+1h, instant builds, finish builds, add Energy/Insight/shapes, reveal all, Max/Clear Lattice, Pulse +1, save/export/import/log/RESET.
+- Panel (` key or DEV button) is a floating window: drag the header, resize with the corner grip (pointer events, so touch works), – minimizes. Rect saved in `vertex.dev.rect`.
+- Panel contents: pause/speed 1–50×, skip +10s…+1h, instant builds, finish builds, add Energy/Insight/shapes, reveal all, Max/Clear Lattice, Pulse +1, save/export/import/log/RESET.
 - Console: `vertex.state`, `vertex.game`, `vertex.eco`, `vertex.skip(seconds)`.
 
 ## 7. Conventions
@@ -190,4 +191,6 @@ scripts/
 - **Sim bot behaviour**: the bot reserves only the goal's *direct* ingredients. Reserving the whole recursive tree made it never invest or sell, which distorted balance conclusions. If sim results look odd, check bot logic before changing the numbers.
 - **Dots producing Energy** made Energy unlimited (Dots pile up endlessly). That's why they produce 0.
 - **Heat/battery**: SVG filters are re-rendered whenever anything inside them moves. Never put a filter on each layer or instance of the stage; everything glowing goes inside the one `glow-stage` group. Don't animate CSS `filter`/`drop-shadow` in endless loops (many Lattice nodes at once). Run `npm run perf` before and after visual changes.
+- **Layout**: `#panels` is `display: contents` on wide screens (three grid columns) and the single scroll area under a pinned stage at ≤900px. Don't make `#layout` or the page scroll on small screens; the owner wants the stage always visible. Test on iPad with `npm run dev -- --host`. The owner's iPad is a **6th generation (2018, A10, 2 GB RAM)**: treat it as the low-end target for paint cost and layer memory.
+- **iPad Safari stalls**: no SVG filters (`drop-shadow`, `url(#…)`) in the Lattice tree; Safari runs them on the CPU whenever the area around them repaints. Use stroke width/opacity for glow. No `stroke-dasharray` on long paths (the ring guides): Safari strokes every dash on each repaint they cross; that alone caused ~800 ms stalls on the owner's iPad. To find a cost on a device, use the dev panel's "Lattice parts" switches and "worst frame gap". Don't toggle `display`/`hidden` on overlay elements (like the Lattice card) during play; hide with `visibility`/`opacity` so they keep their layer. Don't read layout (`getBoundingClientRect`, `offsetWidth`) in per-frame code; cache it on open/resize or use a `ResizeObserver`. Desktop Chrome doesn't show these costs, so `npm run perf` won't catch them.
 - The Lattice overlay sits at `z-index: 50`, toasts at `80`, the dev panel at `100`.

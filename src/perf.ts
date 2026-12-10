@@ -14,11 +14,18 @@ class Perf {
   /** Average and worst JS work per frame (ms) over the last window. */
   workAvg = 0;
   workMax = 0;
+  /** Longest time between two rendered frames (ms): a stall shows here even when fps averages it away. */
+  gapMax = 0;
+  /** Longest gap over the last 5 s, so a one-off stall stays readable. */
+  gapPeak = 0;
 
   private n = 0;
   private sum = 0;
   private max = 0;
   private t0 = performance.now();
+  private last = 0;
+  private gap = 0;
+  private peaks: number[] = [];
 
   frame(workMs: number): void {
     this.frames++;
@@ -26,11 +33,17 @@ class Perf {
     this.sum += workMs;
     if (workMs > this.max) this.max = workMs;
     const now = performance.now();
+    if (this.last) this.gap = Math.max(this.gap, now - this.last);
+    this.last = now;
     const span = (now - this.t0) / 1000;
     if (span >= WINDOW_SEC) {
       this.fps = this.n / span;
       this.workAvg = this.sum / this.n;
       this.workMax = this.max;
+      this.gapMax = this.gap;
+      this.peaks = [...this.peaks.slice(-4), this.gap];
+      this.gapPeak = Math.max(...this.peaks);
+      this.gap = 0;
       this.n = this.sum = this.max = 0;
       this.t0 = now;
     }
