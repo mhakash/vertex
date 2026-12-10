@@ -9,7 +9,7 @@
  * Also exposes `window.vertex` in the console: { game, state, eco, skip(sec) }.
  */
 import { SHAPE_IDS, SHAPES } from '../data/shapes';
-import { THEOREMS } from '../data/theorems';
+import { SKILLS } from '../data/skills';
 import * as eco from '../core/economy';
 import { fmt, fmtTime } from '../core/format';
 import type { Game } from '../core/game';
@@ -107,9 +107,16 @@ export class DevTools {
       section(
         'Unlock',
         btn('Reveal all', () => g.revealAll()),
-        btn('Prove all theorems', () => {
-          s().insight += THEOREMS.reduce((a, t) => a + t.cost, 0);
-          THEOREMS.forEach((t) => !eco.has(s(), t.id) && g.buyTheorem(t.id));
+        btn('Max Lattice', () => {
+          // Max every finite node; give endless nodes 5 ranks.
+          for (const n of SKILLS) s().skills[n.id] = n.maxRank || 5;
+          s().skillRev++;
+          g.revealAll();
+          g.update(0);
+        }),
+        btn('Clear Lattice', () => {
+          s().skills = {};
+          s().skillRev++;
         }),
         btn('Pulse +1', () => s().pulseLevel++),
       ),
@@ -166,7 +173,8 @@ export class DevTools {
         `clicks     ${st.stats.clicks}   taps ${st.stats.taps}`,
         `built      ${SHAPE_IDS.map((id) => `${id[0]}:${fmt(st.stats.built[id])}`).join(' ')}`,
         `insight    earned ${fmt(st.stats.insightEarned)}`,
-        `theorems   ${st.theorems.length}/${THEOREMS.length}`,
+        `lattice    ${Object.keys(st.skills).length}/${SKILLS.length} nodes, ${st.stats.skillsBought} ranks`,
+        `◇/min      ${fmt(eco.insightRate(st) * 60)}`,
       ].join('\n'),
     );
   }

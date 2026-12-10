@@ -1,5 +1,7 @@
 import { BUILDABLE, GROUP_NAMES, SHAPES, SHAPE_IDS, type ShapeGroup, type ShapeId } from '../data/shapes';
-import { THEOREMS, type TheoremId } from '../data/theorems';
+import { SKILL_MAP } from '../data/skills';
+import * as sk from '../core/skills';
+import { Lattice } from './lattice';
 import * as eco from '../core/economy';
 import { fmt, fmtInt, fmtTime } from '../core/format';
 import type { Game } from '../core/game';
@@ -7,7 +9,7 @@ import type { Synth } from '../audio/synth';
 import { iconSvg } from '../render/geometry';
 import { h, reveal, setText } from './dom';
 
-type Tab = 'build' | 'theorems';
+type Tab = 'build';
 
 interface InvRow {
   row: HTMLElement;
@@ -71,28 +73,32 @@ export class UI {
   private invTitle!: HTMLElement;
   private cards = new Map<ShapeId, ShapeRow>();
   private pulse!: Row;
-  private theorems = new Map<TheoremId, Row>();
+  readonly lattice: Lattice;
+  private latticeBtn!: HTMLButtonElement;
   private tempo!: Row;
   private groupHeads = new Map<ShapeGroup, { head: HTMLElement; ids: ShapeId[] }>();
   private genHead!: HTMLElement;
-  private provenList!: HTMLElement;
   private slotWrap!: HTMLElement;
   private slots: SlotRow[] = [];
   private tabBtns = {} as Record<Tab, HTMLButtonElement>;
   private tabPanes = {} as Record<Tab, HTMLElement>;
-  private tab: Tab = 'build';
 
   constructor(
     private game: Game,
     synth: Synth,
   ) {
+    this.lattice = new Lattice(game);
     this.buildTop();
     this.buildInventory();
     this.buildConstructor();
     this.buildTabs();
     game.events.on('reveal', (e) => e.message && this.toast(e.message));
     game.events.on('fail', (e) => this.toast(e.reason, 'warn'));
-    game.events.on('theorem', (e) => this.toast(`Proven: ${THEOREMS.find((t) => t.id === e.id)!.name}`));
+    game.events.on('skill', (e) => {
+      const n = SKILL_MAP[e.id];
+      // Only announce new nodes; further ranks are shown by the node's burst animation.
+      if (e.rank === 1) this.toast(`Proven: ${n.name}`);
+    });
 
     const mute = $('btn-mute');
     const syncMute = () => mute.classList.toggle('off', game.state.settings.muted);
@@ -125,6 +131,13 @@ export class UI {
     this.energyBox.hidden = true;
     this.insightBox.hidden = true;
     res.append(this.energyBox, this.insightBox);
+    this.latticeBtn = h('button', { class: 'lattice-btn', title: 'Open the Lattice (L)' }, [
+      h('span', { class: 'lattice-btn-icon', text: '✳' }),
+      h('span', { text: 'Lattice' }),
+    ]);
+    this.latticeBtn.hidden = true;
+    this.latticeBtn.addEventListener('click', () => this.lattice.toggle());
+    res.append(this.latticeBtn);
   }
 
   private buildInventory(): void {
@@ -199,9 +212,7 @@ export class UI {
       return pane;
     };
     const buildPane = mk('build', 'Build');
-    const thPane = mk('theorems', 'Theorems');
     nav.hidden = true;
-    this.tabBtns.theorems.hidden = true;
 
     // Generators (top: always relevant)
     this.genHead = h('h3', { class: 'pane-head', text: 'Generators' });
@@ -249,28 +260,10 @@ export class UI {
       this.cards.set(id, { ...r, chips });
     }
 
-    // Theorems
-    for (const t of THEOREMS) {
-      const r = makeRow({
-        cls: 'row-theorem',
-        icon: h('span', { class: 'row-glyph', text: '◇' }),
-        title: t.name,
-        tooltip: `“${t.flavor}”\n${t.effect}`,
-        onClick: () => this.game.buyTheorem(t.id),
-      });
-      r.sub.append(h('span', { class: 'row-effect', text: t.effect }));
-      setText(r.cost, `◇${t.cost}`);
-      thPane.append(r.row);
-      this.theorems.set(t.id, r);
-    }
-    this.provenList = h('div', { class: 'proven' });
-    thPane.append(this.provenList);
-
     this.setTab('build');
   }
 
   private setTab(tab: Tab): void {
-    this.tab = tab;
     for (const t of Object.keys(this.tabBtns) as Tab[]) {
       this.tabBtns[t].classList.toggle('active', t === tab);
       this.tabPanes[t].hidden = t !== tab;
@@ -299,13 +292,14 @@ export class UI {
       const prod = eco.shapeProduction(s, id);
       setText(r.rate, prod > 0 ? `+${fmt(prod)} E/s` : '');
       reveal(r.sell, !!rv.sell && SHAPES[id].sellValue > 0);
+      setText(r.sell, `◇${fmt(eco.sellValue(s, id))}`);
       r.sell.disabled = s.shapes[id] < 1;
     }
 
     // Constructor
     reveal($('constructor'), !!rv.line);
     this.syncSlotRows();
-    const auto = eco.has(s, 'automaton');
+    const auto = eco.canRepeat(s);
     s.slots.forEach((slot, i) => {
       const r = this.slots[i];
       const job = slot.job;
@@ -323,8 +317,10 @@ export class UI {
     });
 
     // Tabs
-    reveal($('tabs'), !!rv.theorems);
-    reveal(this.tabBtns.theorems, !!rv.theorems);
+    reveal(this.latticeBtn, !!rv.lattice);
+    this.latticeBtn.classList.toggle('badge', !this.lattice.isOpen && sk.anySkillAffordable(s));
+    this.latticeBtn.classList.toggle('active', this.lattice.isOpen);
+    this.lattice.update();
 
     // Shape rows
     const hasFree = this.game.freeSlot() >= 0;
@@ -369,30 +365,6 @@ export class UI {
       setRowState(this.tempo.row, s.energy >= cost, false);
     }
 
-    // Theorems
-    let affordable = false;
-    let proven = 0;
-    for (const t of THEOREMS) {
-      const c = this.theorems.get(t.id)!;
-      const isProven = eco.has(s, t.id);
-      reveal(c.row, !!rv.theorems && !isProven && t.reveal(s));
-      const ok = s.insight >= t.cost;
-      c.cost.classList.toggle('short', !ok);
-      setRowState(c.row, ok, false);
-      if (!c.row.hidden && ok) affordable = true;
-      if (isProven) proven++;
-    }
-    if (this.provenList.dataset.count !== String(proven)) {
-      this.provenList.dataset.count = String(proven);
-      this.provenList.replaceChildren(
-        proven ? h('h3', { class: 'pane-head', text: 'Proven' }) : '',
-        ...THEOREMS.filter((t) => eco.has(s, t.id)).map((t) =>
-          h('div', { class: 'proven-item', title: t.effect, text: `✓ ${t.name}` }),
-        ),
-      );
-    }
-    this.tabBtns.theorems.classList.toggle('badge', affordable && this.tab !== 'theorems');
-
   }
 
   /** Every animation frame: only cheap, smooth things (progress bars). */
@@ -411,6 +383,8 @@ export class UI {
     if (kind === 'warn' && root.lastElementChild?.textContent === msg) return;
     const el = h('div', { class: `toast toast-${kind}`, text: msg });
     root.append(el);
+    // Keep at most 4 on screen.
+    while (root.childElementCount > 4) root.firstElementChild!.remove();
     setTimeout(() => el.classList.add('out'), kind === 'warn' ? 1400 : 3800);
     setTimeout(() => el.remove(), kind === 'warn' ? 1900 : 4400);
   }

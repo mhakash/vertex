@@ -169,29 +169,35 @@ Rule: a recipe is revealed when the player owns at least 1 of its ingredients, o
 - [ ] Pause when hidden, autosave
 
 ## 14. Current Decisions (provisional, may change)
-- Second currency: **Insight ◇** (from selling shapes)
-- **Dots produce no Energy.** They are pure material. Each spark gives 1 Dot + Energy (1 + 2% of income)
+- Second currency: **Insight ◇** (from selling shapes, plus passive gain from Lattice nodes)
+- **Dots produce no Energy.** They are pure material. Each spark gives Dots + Energy (1 + 2% of income)
 - Higher shapes do **not** generate lower shapes (not tested yet)
 - **End goal: the Sphere** = Circle + one of each Platonic solid (revealed after the first Tetrahedron)
 - 13 shapes in 4 groups: Origin (Dot) · Plane (Line…Hexagon) · Solids (5 Platonic) · Limits (Circle, Sphere)
 - Generators (Energy sinks): **Pulse** (auto Dots), **Tempo** (+10% build speed per level)
-- 17 Theorems; 4 of them add build slots (max 5)
-- All balance numbers live in `src/data/shapes.ts` and `src/data/theorems.ts`
 
-## 15. Balance Targets & Simulation
-`npm run sim` runs a bot (an efficient active player) on the real game logic and prints a timeline.
+## 15. The Lattice (skill tree)
+Replaces the old one-off Theorems. Data: `src/data/skills.ts`; logic: `src/core/skills.ts`; view: `src/ui/lattice.ts`.
+- **Radial tree** grows out from the Origin with 6 branches: Origin, Construction, Plane, Solids, Limits, Insight
+- **40 nodes**, most with **5 ranks** of small effects (+8% to +40%), and 6 **endless** nodes (∞) as long-term sinks
+- **Costs mix Energy + Insight + Shapes** (shapes are consumed), and each rank costs more (`base × growth^rank`)
+- **Fog of war:** bought + available nodes are shown; the next step shows as "?"; the rest is hidden
+- Some nodes stay hidden until their shape is discovered (Solids, Limits, Insight branches)
+- Stacking: bonuses of the same kind add up; different kinds multiply (shape × group × all × synergy)
+- Effects: production (shape/group/all), synergy (per shape type owned), build speed, slots, spark, pulse,
+  taps, sell value, passive Insight/s, build Energy cost reduction, Lattice cost reduction, unlock repeat
+- Open with the **✳ Lattice** button or the **L** key. Drag to pan, scroll to zoom, click a node for details
 
-Current results for the bot (a human is probably ~1.5–2× slower):
+## 16. Balance (simulated)
+`npm run sim` runs a bot on the real game logic. Current bot results (a human is probably ~1.5–2× slower):
 | Milestone | Bot time |
 |---|---|
-| Triangle | ~40s |
-| Square | ~1.5m |
-| Hexagon | ~6m |
-| Cube | ~14m |
-| Icosahedron | ~32m |
-| Dodecahedron | ~42m |
-| Circle | ~53m |
-| **Sphere (end)** | **~66m** |
-
-Scarcity metrics: slots wait on Energy ~20% of the time; average banked Energy is ~2.5 min of income.
-Insight is always nearly spent, and the last Theorems are hard to reach.
+| Triangle | ~1m |
+| Square | ~5m |
+| Hexagon | ~25m |
+| Cube | ~45m |
+| Icosahedron | ~1h10m |
+| Dodecahedron | ~1h28m |
+| **Sphere (end)** | **~2h** |
+- ~175 Lattice ranks bought by the Sphere; a new node every ~2–5 min
+- Energy is scarce: average bank ≈ 14s of income (there is always something to spend on)

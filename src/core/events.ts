@@ -1,5 +1,4 @@
 import type { ShapeId } from '../data/shapes';
-import type { TheoremId } from '../data/theorems';
 import type { ShapeCounts } from './state';
 
 export type GameEvents = {
@@ -9,7 +8,7 @@ export type GameEvents = {
   buildComplete: { shape: ShapeId; slot: number };
   buildCancel: { slot: number };
   sell: { shape: ShapeId; amount: number; gain: number };
-  theorem: { id: TheoremId };
+  skill: { id: string; rank: number };
   pulse: { level: number };
   tempo: { level: number };
   reveal: { key: string; message?: string };

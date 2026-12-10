@@ -1,5 +1,4 @@
 import { SHAPE_IDS, type ShapeId } from '../data/shapes';
-import type { TheoremId } from '../data/theorems';
 
 export type ShapeCounts = Record<ShapeId, number>;
 
@@ -22,7 +21,10 @@ export interface GameState {
   energy: number;
   insight: number;
   shapes: ShapeCounts;
-  theorems: TheoremId[];
+  /** Skill-tree ranks by node id. */
+  skills: Record<string, number>;
+  /** Bumped whenever skills change (modifier cache key). */
+  skillRev: number;
   pulseLevel: number;
   tempoLevel: number;
   slots: SlotState[];
@@ -35,6 +37,7 @@ export interface GameState {
     sold: ShapeCounts;
     energyEarned: number;
     insightEarned: number;
+    skillsBought: number;
   };
   settings: {
     muted: boolean;
@@ -52,7 +55,8 @@ export function createInitialState(): GameState {
     energy: 0,
     insight: 0,
     shapes: zeroShapes(),
-    theorems: [],
+    skills: {},
+    skillRev: 0,
     pulseLevel: 0,
     tempoLevel: 0,
     slots: [{ job: null, repeat: false, last: null }],
@@ -65,6 +69,7 @@ export function createInitialState(): GameState {
       sold: zeroShapes(),
       energyEarned: 0,
       insightEarned: 0,
+      skillsBought: 0,
     },
     settings: { muted: false, ambient: true },
   };

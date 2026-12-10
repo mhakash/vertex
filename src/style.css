@@ -165,7 +165,7 @@ h3 { margin: 12px 0 6px; font-size: 11px; font-weight: 500; color: var(--muted);
 /* ── Toasts ── */
 #toasts {
   position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%);
-  display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 8px; pointer-events: none; z-index: 80;
 }
 .toast {
   padding: 8px 16px; border-radius: 20px; font-size: 13px; letter-spacing: 0.04em;
@@ -218,3 +218,106 @@ h3 { margin: 12px 0 6px; font-size: 11px; font-weight: 500; color: var(--muted);
   #stage-wrap { order: -1; }
   #inventory, #menu { border: none; border-top: 1px solid var(--line); overflow: visible; }
 }
+
+/* ── Lattice button (top bar) ── */
+.lattice-btn {
+  display: inline-flex; align-items: center; gap: 7px; margin-left: 8px;
+  background: rgba(201, 167, 255, 0.07); border: 1px solid rgba(201, 167, 255, 0.35);
+  border-radius: 16px; padding: 4px 12px; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--insight); position: relative; transition: background 0.2s;
+}
+.lattice-btn:hover, .lattice-btn.active { background: rgba(201, 167, 255, 0.18); }
+.lattice-btn-icon { font-size: 14px; }
+.lattice-btn.badge::after {
+  content: ''; position: absolute; top: -2px; right: -2px; width: 8px; height: 8px; border-radius: 50%;
+  background: var(--insight); box-shadow: 0 0 8px var(--insight); animation: breathe 1.6s ease-in-out infinite;
+}
+
+/* ── Lattice overlay ── */
+#lattice {
+  position: fixed; top: 52px; left: 0; right: 0; bottom: 0; z-index: 50;
+  background: radial-gradient(ellipse at center, #0d1020 0%, #07080c 70%);
+  animation: lattice-in 0.25s ease-out;
+}
+@keyframes lattice-in { from { opacity: 0; } to { opacity: 1; } }
+.lattice-svg { width: 100%; height: 100%; display: block; cursor: grab; touch-action: none; user-select: none; }
+.lattice-svg:active { cursor: grabbing; }
+.lattice-head {
+  position: absolute; top: 14px; left: 20px; right: 20px; display: flex; align-items: baseline; gap: 16px;
+  pointer-events: none;
+}
+.lattice-title { font-size: 13px; letter-spacing: 0.4em; text-transform: uppercase; color: var(--insight); font-weight: 300; }
+.lattice-hint { font-size: 11px; color: var(--muted); flex: 1; }
+.lattice-close { pointer-events: auto; }
+
+.lat-ring { fill: none; stroke: rgba(255, 255, 255, 0.04); stroke-dasharray: 2 8; }
+.lat-branch { font-size: 13px; letter-spacing: 0.35em; opacity: 0.35; }
+.lat-origin-halo { fill: none; stroke: rgba(232, 244, 255, 0.25); animation: breathe 3s ease-in-out infinite; }
+
+.lat-edge { stroke: var(--c); stroke-width: 1.2; opacity: 0.12; transition: opacity 0.4s; }
+.lat-edge.active { opacity: 0.35; stroke-dasharray: 3 4; }
+.lat-edge.owned { opacity: 0.75; stroke-dasharray: none; }
+.lat-edge.hidden, .lat-node.hidden { display: none; }
+
+.lat-node { cursor: default; transition: opacity 0.3s; }
+.lat-node.open { cursor: pointer; }
+.lat-hit { fill: transparent; }
+.lat-bg { fill: #0b0d16; stroke: var(--c); stroke-width: 1.2; opacity: 0.55; transition: all 0.3s; }
+.lat-node.open .lat-bg { opacity: 0.9; }
+.lat-node.owned .lat-bg { fill: color-mix(in srgb, var(--c) 16%, #0b0d16); opacity: 1; stroke-width: 1.6; }
+.lat-node.maxed .lat-bg { fill: color-mix(in srgb, var(--c) 30%, #0b0d16); filter: drop-shadow(0 0 6px var(--c)); }
+.lat-node.affordable .lat-bg { stroke-width: 2; animation: lat-ready 1.8s ease-in-out infinite; }
+.lat-node.selected .lat-bg { stroke: #fff; stroke-width: 2.2; }
+.lat-node:hover.open .lat-bg { opacity: 1; stroke-width: 2; }
+.lat-icon { opacity: 0.55; pointer-events: none; }
+.lat-node.owned .lat-icon { opacity: 1; }
+.lat-glyph { fill: var(--c); font-size: 17px; }
+.lat-unknown { fill: var(--muted); font-size: 16px; display: none; pointer-events: none; }
+.lat-node.unknown .lat-unknown { display: block; }
+.lat-node.unknown .lat-icon, .lat-node.unknown .lat-pip { display: none; }
+.lat-node.unknown .lat-bg { stroke: var(--muted); stroke-dasharray: 3 3; opacity: 0.5; }
+.lat-node.unknown .lat-label { fill: var(--muted); opacity: 0.6; }
+.lat-pip { fill: #0b0d16; stroke: var(--c); stroke-width: 0.8; opacity: 0.6; }
+.lat-pip.on { fill: var(--c); opacity: 1; }
+.lat-label { fill: var(--text); font-size: 11px; opacity: 0.8; pointer-events: none; }
+.lat-node.owned .lat-label { fill: var(--c); opacity: 1; }
+.lat-level { fill: var(--c); font-size: 10px; pointer-events: none; }
+.lat-node.just .lat-bg { animation: lat-burst 0.7s ease-out; }
+
+@keyframes lat-ready {
+  0%, 100% { filter: drop-shadow(0 0 2px var(--c)); }
+  50% { filter: drop-shadow(0 0 10px var(--c)); }
+}
+@keyframes lat-burst {
+  0% { filter: drop-shadow(0 0 0 var(--c)); }
+  30% { filter: drop-shadow(0 0 18px var(--c)) brightness(1.8); }
+  100% { filter: drop-shadow(0 0 4px var(--c)); }
+}
+
+/* ── Lattice detail panel ── */
+.lattice-detail {
+  position: absolute; right: 18px; top: 56px; width: 300px;
+  background: rgba(12, 14, 24, 0.94); border: 1px solid color-mix(in srgb, var(--c) 45%, transparent);
+  border-radius: 12px; padding: 16px; display: flex; flex-direction: column; gap: 8px;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+}
+.ld-head { display: flex; gap: 12px; align-items: center; }
+.ld-icon { width: 40px; height: 40px; display: flex; align-items: center; justify-content: center;
+  border: 1px solid color-mix(in srgb, var(--c) 50%, transparent); border-radius: 50%; }
+.ld-glyph { color: var(--c); font-size: 20px; }
+.ld-name { font-size: 16px; color: var(--c); }
+.ld-meta { font-size: 11px; color: var(--muted); letter-spacing: 0.05em; margin-top: 2px; }
+.ld-flavor { font-size: 12px; font-style: italic; color: var(--muted); line-height: 1.4; }
+.ld-section { font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--muted); margin-top: 6px; }
+.ld-effect { font-size: 13px; line-height: 1.4; }
+.ld-next { color: var(--c); font-size: 12px; }
+.ld-cost { display: flex; flex-direction: column; gap: 4px; }
+.ld-cost-line { display: flex; align-items: center; gap: 8px; font-size: 13px; font-variant-numeric: tabular-nums; }
+.ld-ci { width: 16px; text-align: center; color: var(--accent); font-size: 12px; }
+.ld-ci-insight { color: var(--insight); }
+.ld-btn {
+  margin-top: 8px; padding: 9px; border-radius: 8px; font-size: 13px; letter-spacing: 0.06em;
+  background: color-mix(in srgb, var(--c) 12%, transparent); border: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
+}
+.ld-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--c) 24%, transparent); }
+.ld-btn:disabled { opacity: 0.35; cursor: default; }

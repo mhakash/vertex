@@ -1,5 +1,6 @@
-import { SHAPES, type ShapeId } from '../data/shapes';
-import { THEOREM_MAP, type TheoremId } from '../data/theorems';
+import type { ShapeId } from '../data/shapes';
+import { SKILL_MAP } from '../data/skills';
+import * as sk from './skills';
 import { REVEALS } from '../data/reveals';
 import * as eco from './economy';
 import { Emitter, type GameEvents } from './events';
@@ -105,12 +106,12 @@ export class Game {
 
   toggleRepeat(i: number): void {
     const slot = this.state.slots[i];
-    if (slot && eco.has(this.state, 'automaton')) slot.repeat = !slot.repeat;
+    if (slot && eco.canRepeat(this.state)) slot.repeat = !slot.repeat;
   }
 
   sell(id: ShapeId, amount: number): void {
     const s = this.state;
-    const value = SHAPES[id].sellValue;
+    const value = eco.sellValue(s, id);
     const n = Math.min(Math.floor(amount), Math.floor(s.shapes[id]));
     if (n <= 0 || value <= 0) return;
     const gain = n * value;
@@ -122,17 +123,23 @@ export class Game {
     this.checkReveals();
   }
 
-  buyTheorem(id: TheoremId): boolean {
+  /** Buy the next rank of a Lattice node. */
+  buySkill(id: string): boolean {
     const s = this.state;
-    const def = THEOREM_MAP[id];
-    if (eco.has(s, id) || s.insight < def.cost) {
-      this.events.emit('fail', { reason: 'Not enough Insight' });
+    const node = SKILL_MAP[id];
+    if (!node || !sk.canBuySkill(s, node)) {
+      this.events.emit('fail', { reason: 'Cannot prove this yet' });
       return false;
     }
-    s.insight -= def.cost;
-    s.theorems.push(id);
+    const c = sk.skillCost(s, node);
+    s.energy -= c.energy;
+    s.insight -= c.insight;
+    for (const [k, v] of Object.entries(c.shapes) as [ShapeId, number][]) s.shapes[k] -= v;
+    s.skills[id] = (s.skills[id] ?? 0) + 1;
+    s.skillRev++;
+    s.stats.skillsBought++;
     this.normalizeSlots();
-    this.events.emit('theorem', { id });
+    this.events.emit('skill', { id, rank: s.skills[id] });
     return true;
   }
 
@@ -167,10 +174,17 @@ export class Game {
   update(dt: number): void {
     const s = this.state;
     s.stats.playTime += dt;
+    this.normalizeSlots();
 
     const eps = eco.energyPerSecond(s);
     s.energy += eps * dt;
     s.stats.energyEarned += eps * dt;
+
+    const ir = eco.insightRate(s);
+    if (ir > 0) {
+      s.insight += ir * dt;
+      s.stats.insightEarned += ir * dt;
+    }
 
     const pulse = eco.pulseRate(s);
     if (pulse > 0) {
@@ -189,7 +203,7 @@ export class Game {
           this.events.emit('buildComplete', { shape: job.shape, slot: i });
         }
       }
-      if (!slot.job && slot.repeat && slot.last && eco.has(s, 'automaton')) {
+      if (!slot.job && slot.repeat && slot.last && eco.canRepeat(s)) {
         if (eco.canAfford(s, slot.last)) this.startBuild(slot.last, i, true);
       }
     });

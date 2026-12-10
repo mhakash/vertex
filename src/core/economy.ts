@@ -1,15 +1,21 @@
 /**
  * Pure formulas. Everything balance-related lives here or in /data.
+ * Skill-tree bonuses come in through `mods(s)` (see core/skills.ts).
  */
 import { PULSE, SHAPES, SHAPE_IDS, SOLIDS, TEMPO, type ShapeId } from '../data/shapes';
-import type { TheoremId } from '../data/theorems';
+import { mods } from './skills';
 import type { GameState } from './state';
 
-export const has = (s: GameState, id: TheoremId) => s.theorems.includes(id);
+export function energyCostMultiplier(s: GameState, id: ShapeId): number {
+  const m = mods(s);
+  let red = m.energyCost.all;
+  if (SHAPES[id].group === 'plane') red += m.energyCost.plane;
+  return Math.max(0.4, 1 - red);
+}
 
 export function energyCost(s: GameState, id: ShapeId): number {
   const d = SHAPES[id];
-  return d.baseEnergy * Math.pow(d.energyGrowth, Math.floor(s.shapes[id]));
+  return d.baseEnergy * Math.pow(d.energyGrowth, Math.floor(s.shapes[id])) * energyCostMultiplier(s, id);
 }
 
 export function recipeEntries(id: ShapeId): [ShapeId, number][] {
@@ -21,16 +27,23 @@ export function canAfford(s: GameState, id: ShapeId): boolean {
   return recipeEntries(id).every(([k, n]) => s.shapes[k] >= n);
 }
 
+const typesOwned = (s: GameState, ids: ShapeId[]) => ids.filter((id) => s.shapes[id] >= 1).length;
+
+/**
+ * Bonuses of the same kind add up; different kinds multiply:
+ * (1 + shape%) × (1 + group%) × (1 + all%) × synergies
+ */
 export function productionMultiplier(s: GameState, id: ShapeId): number {
-  let m = 1;
-  if (id === 'line' && has(s, 'euclid')) m *= 2;
-  if (id === 'triangle' && has(s, 'pythagoras')) m *= 2;
-  if (id === 'square' && has(s, 'descartes')) m *= 2;
-  if ((id === 'pentagon' || id === 'dodecahedron') && has(s, 'golden_ratio')) m *= 1.618;
-  if (id === 'hexagon' && has(s, 'honeycomb')) m *= 2;
-  if (SOLIDS.includes(id) && has(s, 'euler')) m *= 2;
-  if (id === 'circle' && has(s, 'pi')) m *= Math.PI;
-  return m;
+  const m = mods(s);
+  const group = SHAPES[id].group;
+  let mult = (1 + (m.prod[id] ?? 0)) * (1 + (m.prod.all ?? 0));
+  if (group === 'plane') mult *= 1 + (m.prod.plane ?? 0);
+  if (SOLIDS.includes(id)) {
+    mult *= 1 + (m.prod.solid ?? 0);
+    if (m.synergy.solid) mult *= 1 + m.synergy.solid * typesOwned(s, SOLIDS);
+  }
+  if (m.synergy.all) mult *= 1 + m.synergy.all * typesOwned(s, SHAPE_IDS);
+  return mult;
 }
 
 /** Energy/s produced by ONE unit of a shape. */
@@ -47,15 +60,21 @@ export function energyPerSecond(s: GameState): number {
   return SHAPE_IDS.reduce((sum, id) => sum + shapeProduction(s, id), 0);
 }
 
+/** Total construction speed multiplier (Tempo × Lattice). */
+export function buildSpeed(s: GameState): number {
+  return tempoSpeed(s) * (1 + mods(s).buildSpeed);
+}
+
 export function buildTime(s: GameState, id: ShapeId): number {
-  let t = SHAPES[id].buildTime;
-  if (has(s, 'triangulation')) t *= 0.75;
-  if (has(s, 'calculus')) t *= 0.75;
-  return t / tempoSpeed(s);
+  return SHAPES[id].buildTime / buildSpeed(s);
 }
 
 export function slotCount(s: GameState): number {
-  return 1 + (['parallel', 'tessellation', 'symmetry', 'plato'] as TheoremId[]).filter((id) => has(s, id)).length;
+  return 1 + mods(s).slots;
+}
+
+export function canRepeat(s: GameState): boolean {
+  return mods(s).repeat;
 }
 
 /** Construction speed multiplier from Tempo levels. */
@@ -68,23 +87,31 @@ export function tempoCost(s: GameState): number {
 }
 
 export function sparkAmount(s: GameState): number {
-  return has(s, 'point_density') ? 2 : 1;
+  return 1 + mods(s).sparkDots;
 }
 
-/** Each spark also releases a little Energy (stays relevant: +2% of income). */
+/** Each spark also releases a little Energy (stays relevant: % of income). */
 export function sparkEnergy(s: GameState): number {
-  return 1 + energyPerSecond(s) * 0.02;
+  return 1 + energyPerSecond(s) * (0.02 + mods(s).sparkEnergy);
 }
 
 export function tapGain(s: GameState, id: ShapeId): number {
   const base = id === 'dot' ? 0.5 : unitProduction(s, id);
-  return base * (has(s, 'resonance') ? 3 : 1);
+  return base * (1 + mods(s).tap);
 }
 
 export function pulseRate(s: GameState, level = s.pulseLevel): number {
-  return level * PULSE.dotsPerLevel * (has(s, 'fibonacci') ? 2 : 1);
+  return level * PULSE.dotsPerLevel * (1 + mods(s).pulse);
 }
 
 export function pulseCost(s: GameState): number {
   return PULSE.baseCost * Math.pow(PULSE.growth, s.pulseLevel);
+}
+
+export function sellValue(s: GameState, id: ShapeId): number {
+  return SHAPES[id].sellValue * (1 + mods(s).sell);
+}
+
+export function insightRate(s: GameState): number {
+  return mods(s).insightRate;
 }

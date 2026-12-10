@@ -41,9 +41,9 @@ export const REVEALS: RevealRule[] = [
     message: 'Shapes can be dissolved into Insight ◇',
   },
   {
-    key: 'theorems',
-    when: (s) => s.stats.insightEarned > 0,
-    message: 'Theorems can now be proven',
+    key: 'lattice',
+    when: (s) => s.stats.built.line >= 1,
+    message: 'The Lattice opens — a tree of everything provable',
   },
   {
     key: 'tempo',

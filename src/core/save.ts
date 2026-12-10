@@ -35,8 +35,14 @@ export function importSave(code: string): GameState {
 }
 
 /** Merge a (possibly older) saved object onto fresh defaults. */
-function merge(data: Partial<GameState>): GameState {
+function merge(data: Partial<GameState> & { theorems?: unknown[] }): GameState {
   const base = createInitialState();
+  // v0.2 → v0.3: the old Theorems were replaced by the Lattice skill tree.
+  // Refund a flat amount of Insight per old theorem so nothing feels lost.
+  if (Array.isArray(data.theorems) && data.theorems.length) {
+    data.insight = (data.insight ?? 0) + data.theorems.length * 10;
+    delete data.theorems;
+  }
   return {
     ...base,
     ...data,
@@ -50,6 +56,7 @@ function merge(data: Partial<GameState>): GameState {
     },
     settings: { ...base.settings, ...data.settings },
     slots: data.slots?.length ? data.slots : base.slots,
-    theorems: data.theorems ?? [],
+    skills: { ...data.skills },
+    skillRev: 0,
   };
 }

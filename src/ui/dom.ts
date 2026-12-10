@@ -25,6 +25,6 @@ export function reveal(el: HTMLElement, visible: boolean): void {
 }
 
 /** Only touch the DOM when the text actually changes. */
-export function setText(el: HTMLElement, text: string): void {
+export function setText(el: Element, text: string): void {
   if (el.textContent !== text) el.textContent = text;
 }
