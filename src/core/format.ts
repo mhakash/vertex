@@ -6,9 +6,14 @@ export function fmt(n: number): string {
   const a = Math.abs(n);
   if (a < 10) return strip(n.toFixed(1));
   if (a < 1000) return Math.floor(n).toString();
-  const tier = Math.floor(Math.log10(a) / 3);
+  let tier = Math.floor(Math.log10(a) / 3);
+  let v = n / Math.pow(1000, tier);
+  // Avoid "1000.0B" from rounding: roll over to the next suffix.
+  if (Math.abs(v) >= 999.95) {
+    tier++;
+    v /= 1000;
+  }
   if (tier >= SUFFIXES.length) return n.toExponential(2);
-  const v = n / Math.pow(1000, tier);
   return v.toFixed(v < 100 ? 2 : 1) + SUFFIXES[tier];
 }
 

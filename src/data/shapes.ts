@@ -22,10 +22,12 @@ export interface ShapeDef {
   /** Insight gained when dissolving one unit (0 = not sellable). */
   sellValue: number;
   color: string;
-  /** Max number of instances drawn on the stage. */
+  /** Max number of instances drawn on the stage (extra ones are "implied" by recycling). */
   displayCap: number;
-  /** Orbit radius on the stage. */
-  ring: number;
+  /** Orbit band on the stage: [inner, outer] radius. */
+  orbit: [number, number];
+  /** Base angular speed (rad/s) of the orbit; sign = direction. */
+  orbitSpeed: number;
 }
 
 export const SHAPES: Record<ShapeId, ShapeDef> = {
@@ -42,8 +44,9 @@ export const SHAPES: Record<ShapeId, ShapeDef> = {
     production: 0.2,
     sellValue: 0,
     color: '#e8f4ff',
-    displayCap: 48,
-    ring: 330,
+    displayCap: 64,
+    orbit: [255, 390],
+    orbitSpeed: 0.035,
   },
   line: {
     id: 'line',
@@ -58,8 +61,9 @@ export const SHAPES: Record<ShapeId, ShapeDef> = {
     production: 1.2,
     sellValue: 1,
     color: '#7fdbff',
-    displayCap: 24,
-    ring: 240,
+    displayCap: 36,
+    orbit: [200, 290],
+    orbitSpeed: 0.05,
   },
   triangle: {
     id: 'triangle',
@@ -74,8 +78,9 @@ export const SHAPES: Record<ShapeId, ShapeDef> = {
     production: 7,
     sellValue: 4,
     color: '#b69cff',
-    displayCap: 14,
-    ring: 165,
+    displayCap: 22,
+    orbit: [135, 210],
+    orbitSpeed: -0.06,
   },
   square: {
     id: 'square',
@@ -90,8 +95,9 @@ export const SHAPES: Record<ShapeId, ShapeDef> = {
     production: 45,
     sellValue: 12,
     color: '#ffcf7a',
-    displayCap: 10,
-    ring: 95,
+    displayCap: 14,
+    orbit: [70, 128],
+    orbitSpeed: 0.08,
   },
 };
 

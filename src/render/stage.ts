@@ -19,7 +19,9 @@ interface Vis {
   g: SVGGElement;
   seed: { a: number; r: number; p: number; dir: number; sp: number };
   born: number;
-  slot: number;
+  birth: Birth;
+  /** Current visual angle on the orbit (radians, unwrapped). */
+  ang: number;
   x: number;
   y: number;
   rot: number;
@@ -32,8 +34,17 @@ interface Flight {
   rot: number;
   start: number;
   dur: number;
-  mode: 'absorb' | 'dissolve';
+  mode: RetireMode;
+  /** Opacity at the moment of retirement. */
+  o0: number;
 }
+
+/** emerge = fly out from center (new shape); fadein = appear in place (recycled). */
+type Birth = 'emerge' | 'fadein';
+/** absorb = fly into center (consumed); dissolve = expand & vanish (sold); fade = quiet fade (recycled). */
+type RetireMode = 'absorb' | 'dissolve' | 'fade';
+
+const MAX_ANIM_PER_FRAME = 6;
 
 interface Fx {
   el: SVGElement;
@@ -58,8 +69,9 @@ export class Stage {
   private layers = {} as Record<ShapeId, SVGGElement>;
   private guides = {} as Record<ShapeId, SVGCircleElement>;
   private pools = {} as Record<ShapeId, Vis[]>;
-  private pending = {} as Record<ShapeId, number>;
-  private removeMode: 'absorb' | 'dissolve' = 'absorb';
+  private counts = {} as Record<ShapeId, number>;
+  private shimmer = {} as Record<ShapeId, number>;
+  private removeMode: RetireMode = 'absorb';
   private fxLayer: SVGGElement;
   private arcs: { track: SVGCircleElement; arc: SVGCircleElement }[] = [];
   private arcLayer: SVGGElement;
@@ -96,7 +108,7 @@ export class Stage {
     for (const id of SHAPE_IDS) {
       this.guides[id] = svg(
         'circle',
-        { r: SHAPES[id].ring, fill: 'none', stroke: SHAPES[id].color, class: 'guide' },
+        { r: (SHAPES[id].orbit[0] + SHAPES[id].orbit[1]) / 2, fill: 'none', stroke: SHAPES[id].color, class: 'guide' },
         guideLayer,
       );
     }
@@ -105,7 +117,8 @@ export class Stage {
     for (const id of SHAPE_IDS) {
       this.layers[id] = svg('g', { filter: 'url(#glow)', class: `layer layer-${id}` }, root);
       this.pools[id] = [];
-      this.pending[id] = 0;
+      this.counts[id] = -1;
+      this.shimmer[id] = 1;
     }
 
     // Center: build progress + spark
@@ -129,9 +142,6 @@ export class Stage {
 
     this.fxLayer = svg('g', { filter: 'url(#glow)', class: 'fx' }, root);
 
-    game.events.on('buildStart', (e) => {
-      for (const [k, n] of Object.entries(e.consumed) as [ShapeId, number][]) this.pending[k] += n;
-    });
     game.events.on('buildComplete', (e) => {
       this.ring(0, 0, 20, 140, SHAPES[e.shape].color, 0.9);
     });
@@ -147,8 +157,8 @@ export class Stage {
 
     for (const id of SHAPE_IDS) {
       this.guides[id].classList.toggle('on', !!s.revealed[id] || s.shapes[id] >= 1);
-      this.sync(id, t);
-      this.place(id, t, dt);
+      this.sync(id, t, dt);
+      this.place(id, t);
     }
     this.removeMode = 'absorb';
 
@@ -158,50 +168,99 @@ export class Stage {
   }
 
   // ───────────── instance pool ─────────────
+  //
+  // Only up to `displayCap` instances are drawn. Beyond that, visuals are
+  // *recycled*: a new arrival still emerges from the center while an old one
+  // fades out, and consumed shapes still fly inward while replacements fade in.
+  // A slow "shimmer" keeps swapping instances so a large crowd feels alive.
 
-  private sync(id: ShapeId, t: number): void {
-    const want = Math.min(Math.floor(this.game.state.shapes[id]), SHAPES[id].displayCap);
+  private sync(id: ShapeId, t: number, dt: number): void {
+    const count = Math.floor(this.game.state.shapes[id]);
+    const cap = SHAPES[id].displayCap;
+    const want = Math.min(count, cap);
     const pool = this.pools[id];
-    let removed = 0;
+    const prev = this.counts[id];
+    this.counts[id] = count;
 
-    while (pool.length > want) {
-      const v = pool.pop()!;
-      this.retire(v, t, this.removeMode);
-      removed++;
-    }
-    while (pool.length < want) {
-      pool.push(this.spawn(id, t, pool.length, want));
+    if (prev < 0) {
+      // First frame (e.g. after load): fade everything in, in place.
+      while (pool.length < want) pool.push(this.spawn(id, t, 'fadein'));
+      return;
     }
 
-    // Consumption that didn't change visible count (count above cap): ghost flights.
-    this.pending[id] = Math.max(0, this.pending[id] - removed);
-    if (this.pending[id] > 0 && pool.length) {
-      const n = Math.min(this.pending[id], 4);
-      for (let i = 0; i < n; i++) {
-        const src = pool[Math.floor(Math.random() * pool.length)];
-        const ghost = src.g.cloneNode(true) as SVGGElement;
-        this.fxLayer.appendChild(ghost);
-        this.flights.push({ g: ghost, from: { x: src.x, y: src.y }, rot: src.rot, start: t, dur: 0.7, mode: 'absorb' });
+    const delta = count - prev;
+    if (delta > 0) {
+      // Arrivals: always animate (up to a few per frame), recycling if at cap.
+      const births = Math.min(delta, MAX_ANIM_PER_FRAME);
+      for (let i = 0; i < births; i++) {
+        if (pool.length >= want) this.retireAt(id, this.oldestIndex(pool), t, 'fade');
+        pool.push(this.spawn(id, t, 'emerge'));
+      }
+    } else if (delta < 0) {
+      // Departures: animate with the current mode (absorbed by a build, or dissolved by selling).
+      const deaths = Math.min(-delta, MAX_ANIM_PER_FRAME, pool.length);
+      for (let i = 0; i < deaths; i++) {
+        this.retireAt(id, Math.floor(Math.random() * pool.length), t, this.removeMode);
       }
     }
-    this.pending[id] = 0;
+
+    // Reconcile to target count.
+    while (pool.length > want) this.retireAt(id, Math.floor(Math.random() * pool.length), t, 'fade');
+    while (pool.length < want) pool.push(this.spawn(id, t, delta > 0 ? 'emerge' : 'fadein'));
+
+    // Shimmer: when there are more than we draw, slowly swap instances.
+    if (count > cap) {
+      this.shimmer[id] -= dt;
+      if (this.shimmer[id] <= 0) {
+        // More surplus → faster swapping (bounded).
+        const surplus = Math.min(4, count / cap);
+        this.shimmer[id] = (0.5 + Math.random() * 1.2) / surplus;
+        this.retireAt(id, Math.floor(Math.random() * pool.length), t, 'fade');
+        pool.push(this.spawn(id, t, 'fadein'));
+      }
+    }
   }
 
-  private spawn(id: ShapeId, t: number, index: number, total: number): Vis {
+  /** Middle of the largest angular gap among current instances (with jitter). */
+  private emptiestAngle(pool: Vis[]): number {
+    if (pool.length < 2) return Math.random() * TAU;
+    const angs = pool.map((v) => ((v.ang % TAU) + TAU) % TAU).sort((x, y) => x - y);
+    let best = 0;
+    let bestGap = -1;
+    for (let i = 0; i < angs.length; i++) {
+      const next = i + 1 < angs.length ? angs[i + 1] : angs[0] + TAU;
+      const gap = next - angs[i];
+      if (gap > bestGap) {
+        bestGap = gap;
+        best = angs[i];
+      }
+    }
+    return best + bestGap * (0.5 + (Math.random() - 0.5) * 0.4);
+  }
+
+  private oldestIndex(pool: Vis[]): number {
+    let idx = 0;
+    for (let i = 1; i < pool.length; i++) if (pool[i].born < pool[idx].born) idx = i;
+    return idx;
+  }
+
+  private spawn(id: ShapeId, t: number, birth: Birth): Vis {
     const g = drawShape(id, SIZE[id], this.layers[id]);
     svg('circle', { r: id === 'dot' ? 12 : SIZE[id] + 6, fill: 'transparent' }, g);
+    g.setAttribute('opacity', '0');
+    const dir = Math.random() < 0.5 ? -1 : 1;
+    const sp = 0.8 + Math.random() * 0.4;
+    // Place the newcomer in the emptiest part of the orbit, then solve for the
+    // phase offset so it appears exactly there right now.
+    const theta = this.emptiestAngle(this.pools[id]);
+    const a = theta - t * SHAPES[id].orbitSpeed * sp * (id === 'dot' ? dir : 1);
     const v: Vis = {
       id,
       g,
-      seed: {
-        a: Math.random() * TAU,
-        r: Math.random(),
-        p: Math.random() * TAU,
-        dir: Math.random() < 0.5 ? -1 : 1,
-        sp: 0.5 + Math.random(),
-      },
+      seed: { a, r: Math.random(), p: Math.random() * TAU, dir, sp },
+      ang: theta,
       born: t,
-      slot: index / Math.max(1, total),
+      birth,
       x: 0,
       y: 0,
       rot: 0,
@@ -214,9 +273,13 @@ export class Stage {
     return v;
   }
 
-  private retire(v: Vis, t: number, mode: 'absorb' | 'dissolve'): void {
+  private retireAt(id: ShapeId, index: number, t: number, mode: RetireMode): void {
+    const [v] = this.pools[id].splice(index, 1);
+    if (!v) return;
     this.fxLayer.appendChild(v.g);
-    this.flights.push({ g: v.g, from: { x: v.x, y: v.y }, rot: v.rot, start: t, dur: mode === 'absorb' ? 0.7 : 0.8, mode });
+    const dur = mode === 'absorb' ? 0.7 : mode === 'dissolve' ? 0.8 : 1.2;
+    const o0 = parseFloat(v.g.getAttribute('opacity') ?? '1') || 0;
+    this.flights.push({ g: v.g, from: { x: v.x, y: v.y }, rot: v.rot, start: t, dur, mode, o0 });
   }
 
   private onTap(v: Vis): void {
@@ -230,58 +293,60 @@ export class Stage {
   }
 
   // ───────────── motion ─────────────
+  //
+  // Each instance has its own radius inside the shape's orbit band, its own
+  // speed and a gentle radial wobble, so crowds drift organically instead of
+  // forming a perfect ring.
 
-  private place(id: ShapeId, t: number, dt: number): void {
-    const pool = this.pools[id];
-    const n = pool.length;
-    const ring = SHAPES[id].ring;
-    pool.forEach((v, i) => {
-      v.slot = lerp(v.slot, i / Math.max(1, n), Math.min(1, dt * 2.5));
+  private place(id: ShapeId, t: number): void {
+    const def = SHAPES[id];
+    const [r0, r1] = def.orbit;
+    for (const v of this.pools[id]) {
       const { a, r, p, dir, sp } = v.seed;
-      let x = 0;
-      let y = 0;
+      const rad = lerp(r0, r1, r) + Math.sin(t * 0.45 * sp + p) * 8;
+      // Dots drift both ways; other shapes share a flow direction with varied speed.
+      const ang = a + t * def.orbitSpeed * sp * (id === 'dot' ? dir : 1);
+      v.ang = ang;
+      const x = Math.cos(ang) * rad;
+      const y = Math.sin(ang) * rad * 0.9;
       let rot = 0;
       let opacity = 1;
       switch (id) {
-        case 'dot': {
-          const ang = a + t * 0.04 * dir * sp;
-          const rad = ring + (r - 0.5) * 110 + Math.sin(t * 0.6 * sp + p) * 10;
-          x = Math.cos(ang) * rad;
-          y = Math.sin(ang) * rad * 0.92;
+        case 'dot':
           opacity = 0.55 + 0.45 * Math.sin(t * 1.7 * sp + p);
           break;
-        }
-        case 'line': {
-          const ang = v.slot * TAU + t * 0.05;
-          x = Math.cos(ang) * ring;
-          y = Math.sin(ang) * ring;
-          rot = (ang * 180) / Math.PI + 90 + Math.sin(t * 0.8 + p) * 25;
+        case 'line':
+          rot = (ang * 180) / Math.PI + 90 + Math.sin(t * 0.7 * sp + p) * 35;
           break;
-        }
-        case 'triangle': {
-          const ang = v.slot * TAU - t * 0.06;
-          x = Math.cos(ang) * ring;
-          y = Math.sin(ang) * ring;
-          rot = t * 18 * dir + (p * 180) / Math.PI;
+        case 'triangle':
+          rot = t * 18 * dir * sp + (p * 180) / Math.PI;
           break;
-        }
-        case 'square': {
-          const ang = v.slot * TAU + t * 0.08;
-          x = Math.cos(ang) * ring;
-          y = Math.sin(ang) * ring;
-          rot = -t * 14 + (p * 180) / Math.PI;
+        case 'square':
+          rot = -t * 14 * dir * sp + (p * 180) / Math.PI;
           break;
-        }
       }
-      const k = easeOut(clamp01((t - v.born) / 0.9));
+
+      const age = t - v.born;
       const bump = 1 + 0.45 * Math.exp(-(t - v.lastTap) * 7);
-      v.x = lerp(0, x, k);
-      v.y = lerp(0, y, k);
+      let scale = bump;
+      if (v.birth === 'emerge') {
+        // Fly out from the center.
+        const k = easeOut(clamp01(age / 0.9));
+        v.x = lerp(0, x, k);
+        v.y = lerp(0, y, k);
+        scale *= 0.2 + 0.8 * k;
+      } else {
+        // Fade in where it is.
+        const k = easeOut(clamp01(age / 1.4));
+        v.x = x;
+        v.y = y;
+        scale *= 0.7 + 0.3 * k;
+        opacity *= k;
+      }
       v.rot = rot;
-      const scale = (0.2 + 0.8 * k) * bump;
       v.g.setAttribute('transform', `translate(${v.x.toFixed(1)} ${v.y.toFixed(1)}) rotate(${rot.toFixed(1)}) scale(${scale.toFixed(3)})`);
       v.g.setAttribute('opacity', opacity.toFixed(2));
-    });
+    }
   }
 
   private updateCenter(t: number): void {
@@ -348,9 +413,14 @@ export class Stage {
         const y = lerp(f.from.y, 0, e);
         f.g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(f.rot + k * 180).toFixed(1)}) scale(${lerp(1, 0.3, e).toFixed(3)})`);
         f.g.setAttribute('opacity', (1 - k * k).toFixed(2));
-      } else {
+      } else if (f.mode === 'dissolve') {
         f.g.setAttribute('transform', `translate(${f.from.x.toFixed(1)} ${f.from.y.toFixed(1)}) rotate(${f.rot.toFixed(1)}) scale(${(1 + 1.4 * easeOut(k)).toFixed(3)})`);
-        f.g.setAttribute('opacity', (1 - k).toFixed(2));
+        f.g.setAttribute('opacity', (f.o0 * (1 - k)).toFixed(2));
+      } else {
+        // fade: quietly vanish in place, drifting slightly outward
+        const drift = 1 + 0.04 * k;
+        f.g.setAttribute('transform', `translate(${(f.from.x * drift).toFixed(1)} ${(f.from.y * drift).toFixed(1)}) rotate(${f.rot.toFixed(1)}) scale(${(1 - 0.35 * k).toFixed(3)})`);
+        f.g.setAttribute('opacity', (f.o0 * (1 - easeOut(k))).toFixed(2));
       }
       if (k >= 1) {
         f.g.remove();
