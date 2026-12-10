@@ -11,7 +11,7 @@ import * as sk from '../core/skills';
 import { fmt, fmtInt, fmtTime } from '../core/format';
 import type { Game } from '../core/game';
 import { drawShape, iconSvg, outline, svg } from '../render/geometry';
-import { h, setText } from './dom';
+import { glyph, h, setText } from './dom';
 
 const RING = LATTICE_LAYOUT.ringSpacing; // px between rings
 const LANE = LATTICE_LAYOUT.laneSpacing; // arc px per lane unit
@@ -255,7 +255,7 @@ export class Lattice {
       if (isShape(n.icon)) drawShape(n.icon, n.icon === 'dot' ? 18 : 11, icon);
       else {
         const t = svg('text', { class: 'lat-glyph', 'text-anchor': 'middle', 'dominant-baseline': 'central' }, icon);
-        t.textContent = n.icon;
+        t.textContent = glyph(n.icon);
       }
       let mystery: SVGTextElement | null = null;
       if (discoveryOf(n)) {
@@ -679,7 +679,7 @@ export class Lattice {
       d.icon.dataset.id = iconKey;
       d.icon.replaceChildren(
         hideIcon ? h('span', { class: 'ld-glyph', text: '?' })
-        : isShape(n.icon) ? iconSvg(n.icon, 34) : h('span', { class: 'ld-glyph', text: n.icon }),
+        : isShape(n.icon) ? iconSvg(n.icon, 34) : h('span', { class: 'ld-glyph', text: glyph(n.icon) }),
       );
     }
     setText(d.name, nodeName(n, rank));

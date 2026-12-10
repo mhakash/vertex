@@ -6,8 +6,8 @@ import * as eco from '../core/economy';
 import { fmt, fmtInt, fmtTime } from '../core/format';
 import type { Game } from '../core/game';
 import type { Synth } from '../audio/synth';
-import { iconSvg } from '../render/geometry';
-import { h, reveal, setText } from './dom';
+import { iconSvg, svg } from '../render/geometry';
+import { glyph, h, reveal, setText } from './dom';
 
 type Tab = 'build';
 
@@ -16,6 +16,18 @@ interface InvRow {
   count: HTMLElement;
   rate: HTMLElement;
   sell: HTMLButtonElement;
+}
+
+/** The Lattice mark: eight spokes around a hub, drawn (a ✳ character renders as emoji on iOS). */
+function latticeIcon(): SVGSVGElement {
+  const s = svg('svg', { width: 14, height: 14, viewBox: '-8 -8 16 16', class: 'lattice-icon' });
+  for (let i = 0; i < 4; i++) {
+    const a = (i * Math.PI) / 4;
+    const [x, y] = [Math.cos(a) * 6.5, Math.sin(a) * 6.5];
+    svg('line', { x1: -x, y1: -y, x2: x, y2: y }, s);
+  }
+  svg('circle', { r: 2 }, s);
+  return s;
 }
 
 /** A compact, fully clickable menu row. */
@@ -149,7 +161,7 @@ export class UI {
     this.latticeTimer = h('span', { class: 'lattice-btn-timer' });
     this.latticeBar = h('span', { class: 'lattice-btn-bar' });
     this.latticeBtn = h('button', { class: 'lattice-btn', title: 'Open the Lattice (L)' }, [
-      h('span', { class: 'lattice-btn-icon', text: '✳' }),
+      h('span', { class: 'lattice-btn-icon' }, [latticeIcon()]),
       h('span', { text: 'Lattice' }),
       this.latticeTimer,
       this.latticeBar,
@@ -287,7 +299,7 @@ export class UI {
           tooltip: 'Something new is taking shape. Prove it in the Lattice to learn what it is.',
           onClick: () => this.lattice.focus(node),
         });
-        setText(m.sub, 'Discover it in the Lattice ✳');
+        setText(m.sub, `Discover it in the Lattice ${glyph('✳')}`);
         buildPane.append(m.row);
         this.mysteries.set(id, m.row);
       }

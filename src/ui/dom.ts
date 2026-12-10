@@ -25,6 +25,12 @@ export function reveal(el: HTMLElement, visible: boolean): void {
 }
 
 /** Only touch the DOM when the text actually changes. */
+/**
+ * A symbol as plain text. U+FE0E asks for the text form: iOS otherwise draws characters
+ * like ⚡ and ✳ as colour emoji. Harmless after characters that have no emoji form.
+ */
+export const glyph = (ch: string): string => `${ch}\uFE0E`;
+
 export function setText(el: Element, text: string): void {
   if (el.textContent !== text) el.textContent = text;
 }

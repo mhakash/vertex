@@ -260,9 +260,11 @@ h3 { margin: 12px 0 6px; font-size: 11px; font-weight: 500; color: var(--muted);
   color: var(--insight); position: relative; transition: background 0.2s;
 }
 .lattice-btn:hover, .lattice-btn.active { background: rgba(201, 167, 255, 0.18); }
-.lattice-btn-icon { font-size: 14px; }
-.lattice-btn-timer { display: none; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--text); opacity: 0.85; }
-.lattice-btn.proving .lattice-btn-timer { display: inline; }
+.lattice-btn-icon { display: inline-flex; }
+.lattice-icon { stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; fill: #0b0d16; }
+/* Fixed width (fits "59m 59s"), so the button doesn't resize as the countdown changes length. */
+.lattice-btn-timer { display: none; min-width: 9ch; text-align: left; font-size: 11px; font-variant-numeric: tabular-nums; color: var(--text); opacity: 0.85; }
+.lattice-btn.proving .lattice-btn-timer { display: inline-block; }
 .lattice-btn.proving .lattice-btn-icon { display: inline-block; animation: spin 4s linear infinite; }
 .lattice-btn-bar { position: absolute; left: 12px; right: 12px; bottom: 2px; height: 2px; border-radius: 1px; background: var(--insight);
   transform-origin: left; transform: scaleX(0); opacity: 0; box-shadow: 0 0 6px var(--insight); }
