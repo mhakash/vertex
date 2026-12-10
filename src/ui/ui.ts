@@ -277,11 +277,9 @@ export class UI {
       if (job) {
         const left = Math.max(0, job.duration - job.elapsed);
         setText(r.label, `${SHAPES[job.shape].name} · ${fmtTime(left)}`);
-        r.bar.style.width = `${Math.min(100, (job.elapsed / job.duration) * 100)}%`;
         r.bar.style.background = SHAPES[job.shape].color;
       } else {
         setText(r.label, slot.repeat && slot.last ? `Waiting for ${SHAPES[slot.last].name}…` : 'Idle');
-        r.bar.style.width = '0%';
       }
       r.row.classList.toggle('busy', !!job);
       r.repeat.hidden = !auto;
@@ -343,6 +341,17 @@ export class UI {
     }
     this.tabBtns.theorems.classList.toggle('badge', affordable && this.tab !== 'theorems');
 
+  }
+
+  /** Every animation frame: only cheap, smooth things (progress bars). */
+  frame(): void {
+    const s = this.game.state;
+    s.slots.forEach((slot, i) => {
+      const r = this.slots[i];
+      if (!r) return;
+      const p = slot.job ? this.game.jobProgress(slot.job) : 0;
+      r.bar.style.transform = `scaleX(${p.toFixed(4)})`;
+    });
   }
 
   toast(msg: string, kind: 'info' | 'warn' = 'info'): void {

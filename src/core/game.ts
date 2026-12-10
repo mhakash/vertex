@@ -3,7 +3,7 @@ import { THEOREM_MAP, type TheoremId } from '../data/theorems';
 import { REVEALS } from '../data/reveals';
 import * as eco from './economy';
 import { Emitter, type GameEvents } from './events';
-import type { GameState, ShapeCounts } from './state';
+import type { BuildJob, GameState, ShapeCounts } from './state';
 
 export interface DevFlags {
   speed: number;
@@ -17,6 +17,8 @@ export const TICK = 0.05;
 export class Game {
   readonly events = new Emitter<GameEvents>();
   readonly dev: DevFlags = { speed: 1, paused: false, instantBuild: false };
+  /** Game-seconds accumulated but not yet simulated (for smooth visual interpolation). */
+  lag = 0;
 
   constructor(public state: GameState) {
     this.normalizeSlots();
@@ -43,6 +45,11 @@ export class Game {
     s.stats.taps++;
     this.events.emit('tap', { shape: id, gain });
     return gain;
+  }
+
+  /** Smooth 0..1 build progress for rendering (interpolates between logic ticks). */
+  jobProgress(job: BuildJob): number {
+    return Math.min(1, Math.max(0, (job.elapsed + this.lag) / job.duration));
   }
 
   freeSlot(): number {

@@ -310,7 +310,7 @@ export class Stage {
       const { track, arc } = this.arcs[i];
       track.classList.toggle('on', showBuild);
       const job = slot.job;
-      const p = job ? clamp01(job.elapsed / job.duration) : 0;
+      const p = job ? this.game.jobProgress(job) : 0;
       arc.setAttribute('stroke-dashoffset', (100 * (1 - p)).toFixed(2));
       arc.setAttribute('stroke', job ? SHAPES[job.shape].color : 'transparent');
     });
@@ -333,7 +333,7 @@ export class Stage {
       }
     }
     if (job && bo.el) {
-      const p = clamp01(job.elapsed / job.duration);
+      const p = this.game.jobProgress(job);
       bo.el.setAttribute('stroke-dashoffset', (100 * (1 - p)).toFixed(2));
       bo.g.setAttribute('transform', `rotate(${(t * 20).toFixed(1)})`);
     }

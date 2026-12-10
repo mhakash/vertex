@@ -68,8 +68,10 @@ function frame(now: number) {
     }
     if (steps >= MAX_STEPS_PER_FRAME) acc = 0;
   }
+  game.lag = game.dev.paused ? 0 : acc;
 
   stage.frame(now / 1000);
+  ui.frame();
 
   uiTimer += dt;
   if (uiTimer >= 0.1) {
