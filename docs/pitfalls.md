@@ -14,6 +14,7 @@
 - z-index: Lattice 50, toasts 80, dev panel 100.
 
 ## UI and text
+- Scrollbars are hidden everywhere (`scrollbar-width: none` + `::-webkit-scrollbar`); scroll areas still need `overflow-y: auto`. Don't add visible scrollbars back.
 - Android Chrome paints a tap-highlight box over the tapped element (the whole stage SVG): keep `-webkit-tap-highlight-color: transparent` on `html`.
 - iOS renders ✳ ⚡ etc. as colour emoji unless followed by U+FE0E: use `glyph()` (`ui/dom.ts`) or an SVG icon.
 - Changing numbers in buttons need a fixed width, not just `tabular-nums` (string length changes).

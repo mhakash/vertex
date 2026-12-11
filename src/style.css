@@ -16,6 +16,10 @@
 }
 
 * { box-sizing: border-box; }
+/* A game, not a web page: no visible scrollbars anywhere. Areas still scroll by wheel, touch
+   and trackpad; scrollbar-width covers Firefox and new Chrome, ::-webkit-scrollbar Safari. */
+* { scrollbar-width: none; }
+*::-webkit-scrollbar { display: none; width: 0; height: 0; }
 html, body { margin: 0; height: 100%; overflow: hidden; }
 /* Android Chrome paints a grey/blue box over the tapped element's bounding box (the whole
    stage SVG when touching the center point). The game shows its own tap feedback. */
