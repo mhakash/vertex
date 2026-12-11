@@ -245,6 +245,17 @@ h3 { margin: 12px 0 6px; font-size: 11px; font-weight: 500; color: var(--muted);
 .row.row-mystery .row-icon, .row.row-mystery .row-title { opacity: 1; }
 .row.row-mystery .row-title { color: var(--text, #dfe6f0); font-style: italic; }
 .row.row-mystery .row-sub { color: var(--insight); }
+/* Sensed, but its Lattice node can't show yet (a far goal). */
+.row.row-mystery.far { cursor: default; opacity: 0.7; }
+.row.row-mystery.far:hover { background: none; border-color: rgba(201, 167, 255, 0.35); }
+.row.row-mystery.far .row-sub { color: var(--muted); }
+/* Not sensed yet: what to build to sense the next form. */
+.row.row-near { border-style: dashed; border-color: rgba(201, 167, 255, 0.22); cursor: default; }
+.row.row-near:hover { background: none; }
+.row.row-near .row-icon, .row.row-near .row-title { opacity: 1; }
+.row.row-near .row-title { color: var(--text, #dfe6f0); font-style: italic; }
+.row.row-near .row-sub { color: var(--muted); display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.row.row-near .chip.done { color: var(--insight); border-color: rgba(201, 167, 255, 0.5); }
 @keyframes mystery { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
 .proven-item { font-size: 12px; color: var(--muted); padding: 3px 0; }
 

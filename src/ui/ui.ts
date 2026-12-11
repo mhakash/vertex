@@ -1,5 +1,6 @@
 import { BUILDABLE, GROUP_NAMES, SHAPES, SHAPE_IDS, type ShapeGroup, type ShapeId } from '../data/shapes';
 import { DISCOVERED_BY, SKILL_MAP } from '../data/skills';
+import { REVEALS } from '../data/reveals';
 import * as sk from '../core/skills';
 import { Lattice } from './lattice';
 import * as eco from '../core/economy';
@@ -112,7 +113,9 @@ export class UI {
   private invCard!: InvCard;
   private cards = new Map<ShapeId, ShapeRow>();
   /** "?" rows for shapes that are sensed but not yet discovered. */
-  private mysteries = new Map<ShapeId, HTMLButtonElement>();
+  private mysteries = new Map<ShapeId, { row: HTMLButtonElement; sub: HTMLElement; node: string }>();
+  /** "Something is near" rows: what to build (lifetime) before the next form is sensed. */
+  private nearHints = new Map<ShapeId, { row: HTMLButtonElement; need: { id: ShapeId; n: number; el: HTMLElement; text: HTMLElement }[] }>();
   private pulse!: Row;
   readonly lattice: Lattice;
   private latticeBtn!: HTMLButtonElement;
@@ -554,11 +557,35 @@ export class UI {
           icon: h('span', { class: 'row-glyph row-glyph-mystery', text: '?' }),
           title: 'Unknown form',
           tooltip: 'Something new is taking shape. Prove it in the Lattice to learn what it is.',
-          onClick: () => this.lattice.focus(node),
+          onClick: () => {
+            // A far goal (the Sphere) is sensed long before its node can show: nothing to open yet.
+            if (sk.visibility(this.game.state, SKILL_MAP[node]) !== 'hidden') this.lattice.focus(node);
+          },
         });
         setText(m.sub, `Discover it in the Lattice ${glyph('✳')}`);
         buildPane.append(m.row);
-        this.mysteries.set(id, m.row);
+        this.mysteries.set(id, { row: m.row, sub: m.sub, node });
+      }
+
+      // Before a form is sensed: say what to build to sense it, without naming it.
+      const rule = REVEALS.find((r) => r.key === id && r.built);
+      const built = rule ? (Object.entries(rule.built!) as [ShapeId, number][]) : [];
+      if (built.length && !built.some(([k]) => k === id)) {
+        const n = makeRow({
+          cls: 'row-shape row-near',
+          icon: h('span', { class: 'row-glyph row-glyph-mystery', text: '…' }),
+          title: 'Something is near',
+          tooltip: 'Build these (all-time totals) and a new form will be sensed.',
+          onClick: () => {},
+        });
+        const need = built.map(([k, c]) => {
+          const text = h('span');
+          const el = h('span', { class: 'chip', title: `Build ${c} ${SHAPES[k].plural} in total` }, [iconSvg(k, 12), text]);
+          return { id: k, n: c, el, text };
+        });
+        n.sub.append(h('span', { text: 'Build ' }), ...need.map((x) => x.el));
+        buildPane.append(n.row);
+        this.nearHints.set(id, { row: n.row, need });
       }
     }
 
@@ -685,7 +712,25 @@ export class UI {
       const c = this.cards.get(id)!;
       const known = sk.isKnown(s, id);
       const mystery = this.mysteries.get(id);
-      if (mystery) reveal(mystery, !!rv[id] && !known);
+      if (mystery) {
+        reveal(mystery.row, !!rv[id] && !known);
+        if (!mystery.row.hidden) {
+          // Sensed but its Lattice node can't show yet (the Sphere needs every other form first).
+          const far = sk.visibility(s, SKILL_MAP[mystery.node]) === 'hidden';
+          mystery.row.classList.toggle('far', far);
+          setText(mystery.sub, far ? 'Far away: keep discovering new forms' : `Discover it in the Lattice ${glyph('✳')}`);
+        }
+      }
+      const near = this.nearHints.get(id);
+      if (near) {
+        const show = !rv[id] && near.need.every((x) => !!rv[x.id] && sk.isKnown(s, x.id));
+        reveal(near.row, show);
+        if (show) for (const x of near.need) {
+          const have = Math.min(s.stats.built[x.id], x.n);
+          setText(x.text, `${fmtInt(have)}/${fmtInt(x.n)}`);
+          x.el.classList.toggle('done', have >= x.n);
+        }
+      }
       reveal(c.row, !!rv[id] && known);
       if (c.row.hidden) continue;
       setText(c.meta, `×${fmtInt(s.shapes[id])}`);

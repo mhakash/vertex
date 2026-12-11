@@ -3,6 +3,15 @@
 Newest first. Each entry records **what** changed and **why** (the owner's feedback),
 so future work doesn't undo deliberate decisions.
 
+## Unreleased — Hints toward the next form
+- **A "Something is near" row** in the build menu shows what to build to sense the next form, with lifetime progress
+  (e.g. Tetrahedra 1/2 · Squares 12/20), once every shape the reveal rule names is known. It never names the form.
+  *Why: the owner couldn't tell how to reach the Cube: its rule (2 Tetrahedra + 20 Squares) mixes shapes with no visible
+  link, and nothing said what to do. The thresholds stay as they are; the player just gets to see them.*
+- **A far goal's "Unknown form" row** (the Sphere, the Hypersphere) reads "Far away: keep discovering new forms" and no
+  longer opens the Lattice. *Why: clicking it after the first Tetrahedron opened the Lattice on a node that can't show
+  yet, so it looked like there was something to unlock and nothing was there.*
+
 ## Unreleased — Event log
 - **A Log tab** (beside Build / Quests; a sheet tab on phones) keeps every announcement: reveals, discoveries, proofs,
   new / ready / solved quests, newest first, with the play time each happened. Lines added since the tab was last opened

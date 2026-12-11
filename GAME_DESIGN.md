@@ -168,9 +168,11 @@ Tempo, repeat, the Lattice) and turn shapes into a choice: keep them, or hand th
 
 ## 9. Gradual reveal and discovery
 Every shape after the Line goes through three stages:
-1. **Hidden.**
+1. **Hidden.** Once every shape its reveal rule names is known, a dim dashed **"Something is near"** row shows what to
+   build and the progress (lifetime totals, e.g. Tetrahedra 1/2 · Squares 12/20), without naming the form.
 2. **Sensed:** once you've built enough of the previous tier, a dashed **"Unknown form"** row appears in the build menu
    (clicking it opens the Lattice at the right node), and its discovery node appears in the **Forms** branch.
+   A far goal whose node can't show yet (the Sphere, the Hypersphere) reads "Far away: keep discovering new forms" instead.
 3. **Discovered:** prove the node (Energy, later Insight, and shapes) → the shape gets its name and icon and becomes buildable.
 
 *Why: the owner felt reveals came too fast; making each form a mystery you have to work for keeps discovery meaningful.*
