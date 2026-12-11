@@ -470,3 +470,67 @@ export function hexA(hex: string, a: number): string {
   const n = parseInt(hex.slice(1), 16);
   return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
 }
+
+/** Straight segments (x1 y1 x2 y2…) of a path that uses only M, L and Z (all our outlines). */
+export function pathSegments(d: string): number[] {
+  const tok = d.match(/[MLZ]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi) ?? [];
+  const out: number[] = [];
+  let cmd = 'M';
+  let cx = 0;
+  let cy = 0;
+  let sx = 0;
+  let sy = 0;
+  for (let i = 0; i < tok.length; ) {
+    const t = tok[i];
+    if (t === 'Z' || t === 'z') {
+      if (cx !== sx || cy !== sy) out.push(cx, cy, sx, sy);
+      cx = sx;
+      cy = sy;
+      i++;
+      continue;
+    }
+    if (t === 'M' || t === 'L') {
+      cmd = t;
+      i++;
+      continue;
+    }
+    const x = parseFloat(tok[i]);
+    const y = parseFloat(tok[i + 1]);
+    i += 2;
+    if (cmd === 'M') {
+      cx = sx = x;
+      cy = sy = y;
+      cmd = 'L'; // extra pairs after M are line-tos
+    } else {
+      out.push(cx, cy, x, y);
+      cx = x;
+      cy = y;
+    }
+  }
+  return out;
+}
+
+/** Total length of segments from pathSegments(). */
+export function segmentsLength(segs: number[]): number {
+  let len = 0;
+  for (let k = 0; k < segs.length; k += 4) len += Math.hypot(segs[k + 2] - segs[k], segs[k + 3] - segs[k + 1]);
+  return len;
+}
+
+/**
+ * Path data for segments drawn edge by edge up to progress p (0..1) of their total length.
+ * A dash pattern restarts on every subpath, so a multi-piece outline (a solid: one subpath
+ * per edge) drawn with stroke-dashoffset finishes long before p reaches 1; this does not.
+ */
+export function segmentsUpTo(segs: number[], total: number, p: number): string {
+  let left = p * total;
+  let d = '';
+  for (let k = 0; k < segs.length && left > 0; k += 4) {
+    const [x1, y1, x2, y2] = [segs[k], segs[k + 1], segs[k + 2], segs[k + 3]];
+    const len = Math.hypot(x2 - x1, y2 - y1);
+    const f = len > left ? left / len : 1;
+    d += `M${x1.toFixed(1)} ${y1.toFixed(1)}L${(x1 + (x2 - x1) * f).toFixed(1)} ${(y1 + (y2 - y1) * f).toFixed(1)}`;
+    left -= len;
+  }
+  return d;
+}

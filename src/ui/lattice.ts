@@ -10,7 +10,7 @@ import { SHAPES, SHAPE_IDS, type ShapeId } from '../data/shapes';
 import * as sk from '../core/skills';
 import { fmt, fmtInt, fmtTime } from '../core/format';
 import type { Game } from '../core/game';
-import { drawShape, iconSvg, outline, svg } from '../render/geometry';
+import { drawShape, iconSvg, outline, pathSegments, segmentsLength, segmentsUpTo, svg } from '../render/geometry';
 import { glyph, h, setText } from './dom';
 
 const RING = LATTICE_LAYOUT.ringSpacing; // px between rings
@@ -47,6 +47,11 @@ interface NodeView {
   progress: SVGCircleElement;
   scaffold: SVGCircleElement;
   build: SVGElement | null;
+  /** Multi-piece outlines (solids, fractals): segments drawn by length, as on the stage. */
+  buildSegs: number[] | null;
+  buildLen: number;
+  /** Progress the multi-piece outline was last drawn at. */
+  buildP: number;
   x: number;
   y: number;
 }
@@ -274,12 +279,21 @@ export class Lattice {
         transform: 'rotate(-90)',
       }, g);
       let build: SVGElement | null = null;
+      let buildSegs: number[] | null = null;
       if (isShape(n.icon) && n.icon !== 'dot') {
         build = outline(n.icon, 13, g);
         build.setAttribute('class', 'lat-build');
-        build.setAttribute('pathLength', '100');
-        build.setAttribute('stroke-dasharray', '100');
-        build.setAttribute('stroke-dashoffset', '100');
+        // A dash restarts on every subpath, so a solid's edges would all draw at once and
+        // finish early: those are redrawn edge by edge instead (see animateResearch).
+        const d = build.tagName === 'path' ? (build.getAttribute('d') ?? '') : '';
+        if ((d.match(/M/g)?.length ?? 0) > 1) {
+          buildSegs = pathSegments(d);
+          build.setAttribute('d', '');
+        } else {
+          build.setAttribute('pathLength', '100');
+          build.setAttribute('stroke-dasharray', '100');
+          build.setAttribute('stroke-dashoffset', '100');
+        }
       }
 
       const pips: SVGCircleElement[] = [];
@@ -299,7 +313,10 @@ export class Lattice {
         edges.push(svg('line', { x1: p.x, y1: p.y, x2: x, y2: y, class: 'lat-edge' }, edgeLayer));
         edges[edges.length - 1].style.setProperty('--c', color);
       }
-      this.views.set(n.id, { node: n, g, pips, level, label, icon, mystery, unknown, edges, x, y, progress, scaffold, build });
+      this.views.set(n.id, {
+        node: n, g, pips, level, label, icon, mystery, unknown, edges, x, y, progress, scaffold, build,
+        buildSegs, buildLen: buildSegs ? segmentsLength(buildSegs) : 0, buildP: -1,
+      });
     }
   }
 
@@ -581,7 +598,11 @@ export class Lattice {
       v.progress.setAttribute('stroke-dashoffset', (100 * (1 - p)).toFixed(2));
       v.scaffold.setAttribute('transform', `rotate(${(t * 40) % 360})`);
       if (v.build) {
-        v.build.setAttribute('stroke-dashoffset', (100 * (1 - p)).toFixed(2));
+        if (!v.buildSegs) v.build.setAttribute('stroke-dashoffset', (100 * (1 - p)).toFixed(2));
+        else if (Math.abs(p - v.buildP) >= 0.004 || (p >= 1 && v.buildP < 1)) {
+          v.buildP = p;
+          v.build.setAttribute('d', segmentsUpTo(v.buildSegs, v.buildLen, p));
+        }
         v.build.setAttribute('transform', `rotate(${(t * 25) % 360})`);
       }
       // A discovery's "?" fades as its form takes shape.

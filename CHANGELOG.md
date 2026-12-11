@@ -3,6 +3,12 @@
 Newest first. Each entry records **what** changed and **why** (the owner's feedback),
 so future work doesn't undo deliberate decisions.
 
+## Unreleased — Lattice proofs draw in step with the timer
+- **A Lattice node's outline draws edge by edge while it is proven**, so a solid, 4D or multi-piece form (Platonic
+  solids, Penrose, Koch...) finishes exactly when the timer does. *Why: the owner saw the center's build fixed but the
+  Lattice still drew every edge of a solid at once and looked done early (a dash restarts on every edge).* The
+  edge-by-edge drawing (`pathSegments`, `segmentsUpTo`) now lives in `render/geometry.ts`, shared by stage and Lattice.
+
 ## Unreleased — Hints toward the next form
 - **A "Something is near" row** in the build menu shows what to build to sense the next form, with lifetime progress
   (e.g. Tetrahedra 1/2 · Squares 12/20), once every shape the reveal rule names is known. It never names the form.

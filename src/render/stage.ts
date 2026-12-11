@@ -7,7 +7,7 @@ import { SHAPES, SHAPE_IDS, type ShapeId } from '../data/shapes';
 import type { Game } from '../core/game';
 import type { Synth } from '../audio/synth';
 import { fmt } from '../core/format';
-import { drawShape, hexA, is3D, outline, svg, update3D } from './geometry';
+import { drawShape, hexA, is3D, outline, pathSegments, segmentsLength, segmentsUpTo, svg, update3D } from './geometry';
 
 interface Vec {
   x: number;
@@ -567,10 +567,8 @@ export class Stage {
     const d = el.tagName === 'path' ? (el.getAttribute('d') ?? '') : '';
     const segs = (d.match(/M/g)?.length ?? 0) > 1 ? pathSegments(d) : null;
     nd.segs = segs;
-    nd.segLen = 0;
-    if (segs) {
-      for (let k = 0; k < segs.length; k += 4) nd.segLen += Math.hypot(segs[k + 2] - segs[k], segs[k + 3] - segs[k + 1]);
-    } else {
+    nd.segLen = segs ? segmentsLength(segs) : 0;
+    if (!segs) {
       el.setAttribute('pathLength', '100');
       el.setAttribute('stroke-dasharray', '100');
     }
@@ -582,16 +580,7 @@ export class Stage {
     const segs = nd.segs!;
     if (Math.abs(nd.p - nd.drawnP) < 0.004 && !(nd.p >= 1 && nd.drawnP < 1)) return;
     nd.drawnP = nd.p;
-    let left = nd.p * nd.segLen;
-    let d = '';
-    for (let k = 0; k < segs.length && left > 0; k += 4) {
-      const [x1, y1, x2, y2] = [segs[k], segs[k + 1], segs[k + 2], segs[k + 3]];
-      const len = Math.hypot(x2 - x1, y2 - y1);
-      const f = len > left ? left / len : 1;
-      d += `M${x1.toFixed(1)} ${y1.toFixed(1)}L${(x1 + (x2 - x1) * f).toFixed(1)} ${(y1 + (y2 - y1) * f).toFixed(1)}`;
-      left -= len;
-    }
-    nd.outline!.setAttribute('d', d);
+    nd.outline!.setAttribute('d', segmentsUpTo(segs, nd.segLen, nd.p));
   }
 
   /** The visible point closest to a touch, in stage coordinates (only read on tap). */
@@ -672,43 +661,4 @@ export class Stage {
       return true;
     });
   }
-}
-
-/** Straight segments (x1 y1 x2 y2…) of a path that uses only M, L and Z (all our outlines). */
-function pathSegments(d: string): number[] {
-  const tok = d.match(/[MLZ]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi) ?? [];
-  const out: number[] = [];
-  let cmd = 'M';
-  let cx = 0;
-  let cy = 0;
-  let sx = 0;
-  let sy = 0;
-  for (let i = 0; i < tok.length; ) {
-    const t = tok[i];
-    if (t === 'Z' || t === 'z') {
-      if (cx !== sx || cy !== sy) out.push(cx, cy, sx, sy);
-      cx = sx;
-      cy = sy;
-      i++;
-      continue;
-    }
-    if (t === 'M' || t === 'L') {
-      cmd = t;
-      i++;
-      continue;
-    }
-    const x = parseFloat(tok[i]);
-    const y = parseFloat(tok[i + 1]);
-    i += 2;
-    if (cmd === 'M') {
-      cx = sx = x;
-      cy = sy = y;
-      cmd = 'L'; // extra pairs after M are line-tos
-    } else {
-      out.push(cx, cy, x, y);
-      cx = x;
-      cy = y;
-    }
-  }
-  return out;
 }
