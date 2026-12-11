@@ -59,6 +59,8 @@ interface BuildNode {
   x: number;
   y: number;
   s: number;
+  /** Scale the stroke widths were last compensated for. */
+  sw: number;
   /** Progress ring + outline presence (0..1). */
   live: number;
   /** Own point presence (0..1): only while split. */
@@ -501,6 +503,13 @@ export class Stage {
       const tr = `translate(${nd.x.toFixed(1)} ${nd.y.toFixed(1)}) scale(${nd.s.toFixed(3)})`;
       nd.back.setAttribute('transform', tr);
       nd.front.setAttribute('transform', tr);
+      if (Math.abs(nd.s - nd.sw) > 0.005) {
+        // Keep line widths constant on screen as the point shrinks or grows.
+        nd.sw = nd.s;
+        nd.ring.setAttribute('stroke-width', (2 / nd.s).toFixed(2));
+        nd.halo.setAttribute('stroke-width', (1 / nd.s).toFixed(2));
+        nd.outline?.setAttribute('stroke-width', (1.5 / nd.s).toFixed(2));
+      }
       const nb = this.sparkSlot === i ? bump : 0;
       nd.core.setAttribute('r', (9 * pulse + nb * 5).toFixed(2));
       nd.core.setAttribute('opacity', nd.dot.toFixed(3));
@@ -517,19 +526,20 @@ export class Stage {
   private makeNode(): BuildNode {
     const back = svg('g', { visibility: 'hidden' }, this.nodeBack);
     const front = svg('g', { visibility: 'hidden' }, this.nodeFront);
-    // Strokes keep their width when a point shrinks.
-    const ns = { 'vector-effect': 'non-scaling-stroke' };
-    const halo = svg('circle', { r: 20, fill: 'none', stroke: '#e8f4ff', 'stroke-width': 1, opacity: 0, ...ns }, back);
-    const ring = svg('g', { opacity: 0 }, back);
-    svg('circle', { r: ARC_R, fill: 'none', class: 'node-track', ...ns }, ring);
+    // Not vector-effect: non-scaling-stroke: with it, browsers measure the dashes in screen
+    // units, so a shrunk point's ring and outline looked finished before the build was.
+    // Stroke widths are compensated for the scale in updateCenter instead.
+    const halo = svg('circle', { r: 20, fill: 'none', stroke: '#e8f4ff', 'stroke-width': 1, opacity: 0 }, back);
+    const ring = svg('g', { opacity: 0, class: 'node-ring', 'stroke-width': 2 }, back);
+    svg('circle', { r: ARC_R, fill: 'none', class: 'node-track' }, ring);
     const arc = svg(
       'circle',
-      { r: ARC_R, fill: 'none', class: 'arc', transform: 'rotate(-90)', pathLength: 100, 'stroke-dasharray': 100, 'stroke-dashoffset': 100, ...ns },
+      { r: ARC_R, fill: 'none', class: 'arc', transform: 'rotate(-90)', pathLength: 100, 'stroke-dasharray': 100, 'stroke-dashoffset': 100 },
       ring,
     );
     const core = svg('circle', { r: 9, fill: '#e8f4ff', opacity: 0 }, front);
     const outlineG = svg('g', { opacity: 0 }, front);
-    return { back, front, halo, ring, arc, core, outlineG, outline: null, shape: null, x: 0, y: 0, s: 1, live: 0, dot: 0, p: 0, idle: HOLD, visible: false };
+    return { back, front, halo, ring, arc, core, outlineG, outline: null, shape: null, x: 0, y: 0, s: 1, sw: 1, live: 0, dot: 0, p: 0, idle: HOLD, visible: false };
   }
 
   private setNodeShape(nd: BuildNode, shape: ShapeId): void {
@@ -538,8 +548,7 @@ export class Stage {
     const el = outline(shape, 34, nd.outlineG);
     el.setAttribute('fill', 'none');
     el.setAttribute('stroke', SHAPES[shape].color);
-    el.setAttribute('stroke-width', '1.5');
-    el.setAttribute('vector-effect', 'non-scaling-stroke');
+    el.setAttribute('stroke-width', (1.5 / nd.s).toFixed(2));
     el.setAttribute('pathLength', '100');
     el.setAttribute('stroke-dasharray', '100');
     nd.outline = el;
