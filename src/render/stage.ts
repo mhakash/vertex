@@ -37,6 +37,36 @@ interface Flight {
   mode: RetireMode;
   /** Opacity at the moment of retirement. */
   o0: number;
+  /** absorb: the constructor slot whose point it flies into (-1 = the center). */
+  to: number;
+}
+
+/**
+ * One point per constructor slot. With 0–1 builds running there is a single point at the
+ * center; with 2+ it splits into one smaller point per running build (each with its own
+ * progress ring and self-drawing outline), and they merge back as builds finish.
+ */
+interface BuildNode {
+  back: SVGGElement;
+  front: SVGGElement;
+  halo: SVGCircleElement;
+  ring: SVGGElement;
+  arc: SVGCircleElement;
+  core: SVGCircleElement;
+  outlineG: SVGGElement;
+  outline: SVGElement | null;
+  shape: ShapeId | null;
+  x: number;
+  y: number;
+  s: number;
+  /** Progress ring + outline presence (0..1). */
+  live: number;
+  /** Own point presence (0..1): only while split. */
+  dot: number;
+  p: number;
+  /** Seconds since its build ended: it keeps its place briefly, so a quick restart doesn't reshuffle. */
+  idle: number;
+  visible: boolean;
 }
 
 /** emerge = fly out from center (new shape); fadein = appear in place (recycled). */
@@ -45,6 +75,14 @@ type Birth = 'emerge' | 'fadein';
 type RetireMode = 'absorb' | 'dissolve' | 'fade';
 
 const MAX_ANIM_PER_FRAME = 6;
+
+/** Progress ring radius of a full-size point (scaled down when split). */
+const ARC_R = 54;
+/** By number of running builds: distance of each point from the center, and its scale. */
+const SPLIT_R = [0, 0, 50, 56, 62, 68, 72];
+const SPLIT_S = [1, 1, 0.78, 0.66, 0.58, 0.52, 0.48];
+/** A finished build holds its place this long before the points regroup. */
+const HOLD = 0.4;
 
 interface Fx {
   el: SVGElement;
@@ -74,9 +112,16 @@ export class Stage {
   private shimmer = {} as Record<ShapeId, number>;
   private removeMode: RetireMode = 'absorb';
   private fxLayer: SVGGElement;
-  private arcs: { track: SVGCircleElement; arc: SVGCircleElement }[] = [];
-  private arcLayer: SVGGElement;
-  private buildOutline: { shape: ShapeId | null; el: SVGElement | null; g: SVGGElement };
+  private nodes: BuildNode[] = [];
+  private nodeBack: SVGGElement;
+  private nodeFront: SVGGElement;
+  private baseTrack: SVGCircleElement;
+  private baseTrackG: SVGGElement;
+  private baseO = 1;
+  private splitN = -1;
+  private hit: SVGCircleElement;
+  /** Slot of the build that just started: consumed shapes fly into its point. */
+  private absorbSlot = -1;
   private halo: SVGCircleElement;
   private core: SVGCircleElement;
   private hint: SVGTextElement;
@@ -86,6 +131,8 @@ export class Stage {
   private glowGroup: SVGGElement;
   private glowOn = true;
   private sparkBump = -10;
+  /** Which point the last tap hit (-1 = the center point). */
+  private sparkSlot = -1;
 
   constructor(
     root: SVGSVGElement,
@@ -129,23 +176,26 @@ export class Stage {
       this.shimmer[id] = 1;
     }
 
-    // Center: build progress + spark
+    // Center: the point (spark) and build progress, split per running build (see BuildNode).
     const center = svg('g', { class: 'center' }, root);
-    this.arcLayer = svg('g', { transform: 'rotate(-90)' }, center);
     // Glowing center pieces sit in the shared glow group (above the shapes).
-    const centerGlow = svg('g', { class: 'center-glow' }, this.glowGroup);
-    const bo = svg('g', { class: 'build-outline' }, centerGlow);
-    this.buildOutline = { shape: null, el: null, g: bo };
+    this.nodeFront = svg('g', { class: 'center-glow' }, this.glowGroup);
+    this.baseTrackG = svg('g', {}, center);
+    this.baseTrack = svg('circle', { r: ARC_R, fill: 'none', class: 'arc-track' }, this.baseTrackG);
+    this.nodeBack = svg('g', {}, center);
 
     this.halo = svg('circle', { r: 20, fill: 'none', stroke: '#e8f4ff', 'stroke-width': 1, opacity: 0.4 }, center);
-    this.core = svg('circle', { r: 9, fill: '#e8f4ff' }, centerGlow);
-    const hit = svg('circle', { r: 44, fill: 'transparent', class: 'spark-hit' }, center);
-    hit.addEventListener('pointerdown', (e) => {
+    this.core = svg('circle', { r: 9, fill: '#e8f4ff' }, this.nodeFront);
+    this.hit = svg('circle', { r: 44, fill: 'transparent', class: 'spark-hit' }, center);
+    this.hit.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       this.game.spark();
       this.synth.spark();
       this.sparkBump = this.lastT;
-      this.ring(0, 0, 12, 70, '#e8f4ff', 0.7);
+      // Ring from the point that was touched (once split, there are several).
+      const at = this.nearestPoint(e);
+      this.sparkSlot = at.slot;
+      this.ring(at.x, at.y, 12 * at.s, 70 * at.s, '#e8f4ff', 0.7);
     });
     this.hint = svg('text', { y: 82, 'text-anchor': 'middle', class: 'stage-hint' }, center);
     this.hint.textContent = 'touch the point';
@@ -153,7 +203,12 @@ export class Stage {
     this.fxLayer = svg('g', { class: 'fx' }, this.glowGroup);
 
     game.events.on('buildComplete', (e) => {
-      this.ring(0, 0, 20, 140, SHAPES[e.shape].color, 0.9);
+      const nd = this.nodes[e.slot];
+      const s = nd ? nd.s : 1;
+      this.ring(nd?.x ?? 0, nd?.y ?? 0, 20 * s, 140 * s, SHAPES[e.shape].color, 0.9);
+    });
+    game.events.on('buildStart', (e) => {
+      this.absorbSlot = e.slot;
     });
     game.events.on('sell', () => {
       this.removeMode = 'dissolve';
@@ -177,8 +232,9 @@ export class Stage {
       this.place(id, t);
     }
     this.removeMode = 'absorb';
+    this.absorbSlot = -1;
 
-    this.updateCenter(t);
+    this.updateCenter(t, dt);
     this.updateFlights(t);
     this.updateFx(t);
   }
@@ -296,7 +352,7 @@ export class Stage {
     this.fxLayer.appendChild(v.g);
     const dur = mode === 'absorb' ? 0.7 : mode === 'dissolve' ? 0.8 : 1.2;
     const o0 = parseFloat(v.g.getAttribute('opacity') ?? '1') || 0;
-    this.flights.push({ g: v.g, from: { x: v.x, y: v.y }, rot: v.rot, start: t, dur, mode, o0 });
+    this.flights.push({ g: v.g, from: { x: v.x, y: v.y }, rot: v.rot, start: t, dur, mode, o0, to: this.absorbSlot });
   }
 
   private onTap(v: Vis): void {
@@ -375,59 +431,138 @@ export class Stage {
     }
   }
 
-  private updateCenter(t: number): void {
+  private updateCenter(t: number, dt: number): void {
     const s = this.game.state;
-    // Spark
+    const ease = 1 - Math.exp(-dt * 7);
+    const wave = Math.sin(t * 2.2);
+    const pulse = 1 + wave * 0.08;
     const bump = Math.exp(-(t - this.sparkBump) * 6);
-    const pulse = 1 + Math.sin(t * 2.2) * 0.08;
-    this.core.setAttribute('r', (9 * pulse + bump * 5).toFixed(2));
-    this.halo.setAttribute('r', (20 + Math.sin(t * 2.2) * 3 + bump * 10).toFixed(2));
-    this.halo.setAttribute('opacity', (0.25 + 0.15 * Math.sin(t * 2.2)).toFixed(2));
-    this.hint.classList.toggle('gone', s.stats.clicks >= 3);
+    while (this.nodes.length < s.slots.length) this.nodes.push(this.makeNode());
 
-    // Build arcs
-    while (this.arcs.length < s.slots.length) {
-      const r = 54 + this.arcs.length * 9;
-      const track = svg('circle', { r, fill: 'none', class: 'arc-track', pathLength: 100 }, this.arcLayer);
-      const arc = svg(
-        'circle',
-        { r, fill: 'none', class: 'arc', pathLength: 100, 'stroke-dasharray': 100, 'stroke-dashoffset': 100 },
-        this.arcLayer,
-      );
-      this.arcs.push({ track, arc });
-    }
-    const showBuild = !!s.revealed.line;
+    // Builds that count for the layout (a just-finished one keeps its place for HOLD seconds).
+    const placed: number[] = [];
     s.slots.forEach((slot, i) => {
-      const { track, arc } = this.arcs[i];
-      track.classList.toggle('on', showBuild);
-      const job = slot.job;
-      const p = job ? this.game.jobProgress(job) : 0;
-      arc.setAttribute('stroke-dashoffset', (100 * (1 - p)).toFixed(2));
-      arc.setAttribute('stroke', job ? SHAPES[job.shape].color : 'transparent');
+      const nd = this.nodes[i];
+      nd.idle = slot.job ? 0 : nd.idle + dt;
+      if (slot.job || nd.idle < HOLD) placed.push(i);
     });
+    const n = placed.length;
+    const split = n >= 2;
+    const row = Math.min(n, SPLIT_R.length - 1);
+    const rad = split ? SPLIT_R[row] : 0;
+    const sc = split ? SPLIT_S[row] : 1;
+    this.hint.classList.toggle('gone', s.stats.clicks >= 3 || split);
+    if (n !== this.splitN) {
+      this.splitN = n;
+      // The touch area grows to cover all the points.
+      this.hit.setAttribute('r', String(split ? Math.round(rad + ARC_R * sc * 0.8) : 44));
+    }
 
-    // Outline of the shape being built in slot 0 draws itself
-    const job = s.slots.find((sl) => sl.job)?.job ?? null;
-    const bo = this.buildOutline;
-    if ((job?.shape ?? null) !== bo.shape) {
-      bo.el?.remove();
-      bo.el = null;
-      bo.shape = job?.shape ?? null;
-      if (job) {
-        const el = outline(job.shape, 34, bo.g);
-        el.setAttribute('fill', 'none');
-        el.setAttribute('stroke', SHAPES[job.shape].color);
-        el.setAttribute('stroke-width', '1.5');
-        el.setAttribute('pathLength', '100');
-        el.setAttribute('stroke-dasharray', '100');
-        bo.el = el;
+    // The single center point: shown while not split.
+    this.baseO += ((split ? 0 : 1) - this.baseO) * ease;
+    const bb = this.sparkSlot < 0 ? bump : 0;
+    this.core.setAttribute('r', (9 * pulse + bb * 5).toFixed(2));
+    this.core.setAttribute('opacity', this.baseO.toFixed(3));
+    this.halo.setAttribute('r', (20 + wave * 3 + bb * 10).toFixed(2));
+    this.halo.setAttribute('opacity', ((0.25 + 0.15 * wave) * this.baseO).toFixed(3));
+    this.baseTrack.classList.toggle('on', !!s.revealed.line);
+    this.baseTrackG.setAttribute('opacity', this.baseO.toFixed(3));
+
+    // Two points sit side by side; more go round a small circle starting at the top.
+    const start = n === 2 ? Math.PI : -Math.PI / 2;
+    s.slots.forEach((slot, i) => {
+      const nd = this.nodes[i];
+      const job = slot.job;
+      const k = placed.indexOf(i);
+      let tx = 0;
+      let ty = 0;
+      if (k >= 0 && split) {
+        const a = start + (k * TAU) / n;
+        tx = Math.cos(a) * rad;
+        ty = Math.sin(a) * rad;
       }
-    }
-    if (job && bo.el) {
-      const p = this.game.jobProgress(job);
-      bo.el.setAttribute('stroke-dashoffset', (100 * (1 - p)).toFixed(2));
-      bo.g.setAttribute('transform', `rotate(${(t * 20).toFixed(1)})`);
-    }
+      if (k >= 0) nd.s += (sc - nd.s) * ease;
+      nd.x += (tx - nd.x) * ease;
+      nd.y += (ty - nd.y) * ease;
+      nd.live += ((job ? 1 : 0) - nd.live) * ease;
+      nd.dot += ((k >= 0 && split ? 1 : 0) - nd.dot) * ease;
+
+      if (job && job.shape !== nd.shape) this.setNodeShape(nd, job.shape);
+      if (job) nd.p = this.game.jobProgress(job);
+
+      const vis = nd.live > 0.01 || nd.dot > 0.01;
+      if (vis !== nd.visible) {
+        nd.visible = vis;
+        nd.back.setAttribute('visibility', vis ? 'visible' : 'hidden');
+        nd.front.setAttribute('visibility', vis ? 'visible' : 'hidden');
+      }
+      if (!vis) return;
+
+      const tr = `translate(${nd.x.toFixed(1)} ${nd.y.toFixed(1)}) scale(${nd.s.toFixed(3)})`;
+      nd.back.setAttribute('transform', tr);
+      nd.front.setAttribute('transform', tr);
+      const nb = this.sparkSlot === i ? bump : 0;
+      nd.core.setAttribute('r', (9 * pulse + nb * 5).toFixed(2));
+      nd.core.setAttribute('opacity', nd.dot.toFixed(3));
+      nd.halo.setAttribute('r', (20 + wave * 3 + nb * 10).toFixed(2));
+      nd.halo.setAttribute('opacity', ((0.25 + 0.15 * wave) * nd.dot).toFixed(3));
+      nd.ring.setAttribute('opacity', nd.live.toFixed(3));
+      nd.arc.setAttribute('stroke-dashoffset', (100 * (1 - nd.p)).toFixed(2));
+      nd.outlineG.setAttribute('opacity', nd.live.toFixed(3));
+      nd.outlineG.setAttribute('transform', `rotate(${(t * 20 + i * 47).toFixed(1)})`);
+      nd.outline?.setAttribute('stroke-dashoffset', (100 * (1 - nd.p)).toFixed(2));
+    });
+  }
+
+  private makeNode(): BuildNode {
+    const back = svg('g', { visibility: 'hidden' }, this.nodeBack);
+    const front = svg('g', { visibility: 'hidden' }, this.nodeFront);
+    // Strokes keep their width when a point shrinks.
+    const ns = { 'vector-effect': 'non-scaling-stroke' };
+    const halo = svg('circle', { r: 20, fill: 'none', stroke: '#e8f4ff', 'stroke-width': 1, opacity: 0, ...ns }, back);
+    const ring = svg('g', { opacity: 0 }, back);
+    svg('circle', { r: ARC_R, fill: 'none', class: 'node-track', ...ns }, ring);
+    const arc = svg(
+      'circle',
+      { r: ARC_R, fill: 'none', class: 'arc', transform: 'rotate(-90)', pathLength: 100, 'stroke-dasharray': 100, 'stroke-dashoffset': 100, ...ns },
+      ring,
+    );
+    const core = svg('circle', { r: 9, fill: '#e8f4ff', opacity: 0 }, front);
+    const outlineG = svg('g', { opacity: 0 }, front);
+    return { back, front, halo, ring, arc, core, outlineG, outline: null, shape: null, x: 0, y: 0, s: 1, live: 0, dot: 0, p: 0, idle: HOLD, visible: false };
+  }
+
+  private setNodeShape(nd: BuildNode, shape: ShapeId): void {
+    nd.shape = shape;
+    nd.outline?.remove();
+    const el = outline(shape, 34, nd.outlineG);
+    el.setAttribute('fill', 'none');
+    el.setAttribute('stroke', SHAPES[shape].color);
+    el.setAttribute('stroke-width', '1.5');
+    el.setAttribute('vector-effect', 'non-scaling-stroke');
+    el.setAttribute('pathLength', '100');
+    el.setAttribute('stroke-dasharray', '100');
+    nd.outline = el;
+    nd.arc.setAttribute('stroke', SHAPES[shape].color);
+  }
+
+  /** The visible point closest to a touch, in stage coordinates (only read on tap). */
+  private nearestPoint(e: PointerEvent): { x: number; y: number; s: number; slot: number } {
+    let best = { x: 0, y: 0, s: 1, slot: -1 };
+    if (this.splitN < 2) return best;
+    const m = this.hit.getScreenCTM();
+    if (!m) return best;
+    const pt = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse());
+    let bestD = Infinity;
+    this.nodes.forEach((nd, i) => {
+      if (nd.dot < 0.5) return;
+      const d = Math.hypot(pt.x - nd.x, pt.y - nd.y);
+      if (d < bestD) {
+        bestD = d;
+        best = { x: nd.x, y: nd.y, s: nd.s, slot: i };
+      }
+    });
+    return best;
   }
 
   private updateFlights(t: number): void {
@@ -435,8 +570,10 @@ export class Stage {
       const k = clamp01((t - f.start) / f.dur);
       if (f.mode === 'absorb') {
         const e = easeIn(k);
-        const x = lerp(f.from.x, 0, e);
-        const y = lerp(f.from.y, 0, e);
+        // Into the point of the constructor that consumed it (it may be moving).
+        const nd = f.to >= 0 ? this.nodes[f.to] : undefined;
+        const x = lerp(f.from.x, nd?.x ?? 0, e);
+        const y = lerp(f.from.y, nd?.y ?? 0, e);
         f.g.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(f.rot + k * 180).toFixed(1)}) scale(${lerp(1, 0.3, e).toFixed(3)})`);
         f.g.setAttribute('opacity', (1 - k * k).toFixed(2));
       } else if (f.mode === 'dissolve') {

@@ -3,6 +3,12 @@
 Newest first. Each entry records **what** changed and **why** (the owner's feedback),
 so future work doesn't undo deliberate decisions.
 
+## Unreleased — The center point splits per constructor
+- **With 2+ builds running, the center point splits** into one smaller point per constructor, each with its own progress
+  ring and drawing outline; they glide apart and merge back into one as builds finish. Consumed shapes fly into the point
+  that is building, and completion rings start there. *Why: the owner found the stacked rings (and one outline for slot 0
+  only) odd with 2 constructors.*
+
 ## Unreleased — Phone fixes: top bar, Android tap box and sound
 - **Phone top bar in two rows**: VERTEX + sound/power buttons on top, Energy/Insight (labels aligned) + Lattice below.
   *Why: flex-wrap left the buttons alone on a third line, which looked odd.*

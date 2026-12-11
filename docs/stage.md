@@ -5,6 +5,7 @@ Files: `render/stage.ts`, `render/geometry.ts`, `data/config/shapes.json`, `data
 ## Stage behaviour (owner-requested; keep)
 - One SVG instance pool per shape, capped at `displayCap`. Above the cap instances are **recycled**: a new one emerges from the center while an old one fades. Consumed shapes fly into the center; replacements fade in. A slow "shimmer" keeps swapping instances.
 - Instances move in **orbit bands** (`orbit: [inner, outer]`), each with its own radius, speed, wobble; new ones go in the largest angular gap. No single rings (owner found them "weird").
+- **The center point splits per running build** (`BuildNode` in `stage.ts`): 0–1 builds = one point at the center with the progress ring and self-drawing outline; 2+ = one smaller point per build (side by side for 2, then round a small circle; `SPLIT_R`/`SPLIT_S`), each with its own ring and outline. They glide apart and merge back; a finished build holds its place `HOLD` s so repeat restarts don't reshuffle. Consumed shapes fly into the point of the build that used them; tap rings start at the touched point.
 - Everything glowing lives inside the one `glow-stage` group (see pitfalls: heat).
 
 ## Geometry
