@@ -2,6 +2,8 @@ import type { ShapeId } from '../data/shapes';
 import { DISCOVERED_BY, SKILL_MAP } from '../data/skills';
 import * as sk from './skills';
 import { REVEALS } from '../data/reveals';
+import { QUESTS, QUEST_BOARD, QUEST_MAP } from '../data/quests';
+import * as qs from './quests';
 import * as eco from './economy';
 import { Emitter, type GameEvents } from './events';
 import type { BuildJob, GameState, ResearchJob, ShapeCounts } from './state';
@@ -175,6 +177,62 @@ export class Game {
     this.events.emit('skill', { id, rank: s.skills[id] });
   }
 
+  /**
+   * Claim a finished quest: shapes are delivered and Energy/Insight donated (they're gone),
+   * then the reward arrives. Boons are permanent and count like Lattice effects.
+   */
+  claimQuest(id: string): boolean {
+    const s = this.state;
+    const q = QUEST_MAP[id];
+    if (!q || !s.quests.active[id]) return false;
+    if (!qs.isComplete(s, id)) {
+      this.events.emit('fail', { reason: 'This quest is not finished yet' });
+      return false;
+    }
+    for (const r of q.goal) {
+      if (r.kind === 'deliver') s.shapes[r.shape] -= r.n;
+      else if (r.kind === 'energy') s.energy -= r.n;
+      else if (r.kind === 'insight') s.insight -= r.n;
+    }
+    this.solve(id);
+    return true;
+  }
+
+  /** Give a quest's reward and move it from the board to the solved list. */
+  private solve(id: string): void {
+    const s = this.state;
+    const rw = QUEST_MAP[id].reward;
+    s.energy += rw.energy;
+    s.stats.energyEarned += rw.energy;
+    s.insight += rw.insight;
+    s.stats.insightEarned += rw.insight;
+    for (const [k, n] of Object.entries(rw.shapes) as [ShapeId, number][]) s.shapes[k] += n;
+    delete s.quests.active[id];
+    s.quests.done[id] = s.stats.playTime;
+    if (rw.effects.length) {
+      s.skillRev++; // boons feed mods()
+      this.normalizeSlots();
+    }
+    this.events.emit('questDone', { id });
+    this.checkReveals();
+    this.fillBoard();
+  }
+
+  /** Put newly eligible quests on the board, in config order, while there's room. */
+  fillBoard(): void {
+    const s = this.state;
+    if (!qs.questsOpen(s)) return;
+    let open = Object.keys(s.quests.active).length;
+    if (open >= QUEST_BOARD) return;
+    for (const q of QUESTS) {
+      if (open >= QUEST_BOARD) break;
+      if (!qs.eligible(s, q)) continue;
+      s.quests.active[q.id] = qs.baseFor(s, q);
+      open++;
+      this.events.emit('questNew', { id: q.id });
+    }
+  }
+
   buyPulse(): boolean {
     const s = this.state;
     const cost = eco.pulseCost(s);
@@ -246,6 +304,7 @@ export class Game {
     });
 
     this.checkReveals();
+    this.fillBoard();
   }
 
   /** Dev: fast-forward time without animations/sounds. */
@@ -273,6 +332,15 @@ export class Game {
     for (const r of REVEALS) s.revealed[r.key] = true;
     for (const node of Object.values(DISCOVERED_BY)) s.skills[node!] = Math.max(1, s.skills[node!] ?? 0);
     s.skillRev++;
+  }
+
+  /** Dev: solve every quest on the board (no goods taken), then whatever appears next, up to `rounds` boards. */
+  solveQuests(rounds = 1): void {
+    for (let i = 0; i < rounds; i++) {
+      const ids = Object.keys(this.state.quests.active);
+      if (!ids.length) break;
+      for (const id of ids) this.solve(id);
+    }
   }
 
   checkReveals(): void {

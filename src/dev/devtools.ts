@@ -8,6 +8,7 @@
  * Toggle panel with the ` (backtick) key or the DEV button.
  * Also exposes `window.vertex` in the console: { game, state, eco, skip(sec) }.
  */
+import { QUEST_NODE } from '../ui/quests';
 import { SHAPE_IDS, SHAPES } from '../data/shapes';
 import { SKILLS } from '../data/skills';
 import * as eco from '../core/economy';
@@ -235,6 +236,21 @@ export class DevTools {
           s().skillRev++;
         }),
         btn('Pulse +1', () => s().pulseLevel++),
+      ),
+      section(
+        'Quests',
+        btn('Open board', () => {
+          s().revealed.quests = true;
+          if (QUEST_NODE) s().skills[QUEST_NODE] = 1;
+          s().skillRev++;
+          g.fillBoard();
+        }),
+        btn('Solve board', () => g.solveQuests()),
+        btn('Clear quests', () => {
+          s().quests = { active: {}, done: {} };
+          s().skillRev++;
+          g.fillBoard();
+        }),
       ),
       section(
         'Save',

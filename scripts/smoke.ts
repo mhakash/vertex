@@ -118,6 +118,31 @@ try {
   await page.waitForTimeout(300);
   check('discovery makes the shape buildable', await page.locator('.row-triangle').isVisible());
 
+  // 3c. Quests: sensed early (Quests tab + sealed hint), opened by a Lattice node, claim consumes the goods
+  check('quests tab shown once sensed', await page.locator('#tabs .tab', { hasText: 'Quests' }).isVisible());
+  await page.locator('#tabs .tab', { hasText: 'Quests' }).click();
+  await page.waitForTimeout(300);
+  check('sealed board points to the Lattice', await page.locator('.quest-hint').isVisible());
+  await page.evaluate(() => {
+    const v = (window as any).vertex;
+    v.state.skills.problems = 1;
+    v.state.skillRev++;
+  });
+  await page.waitForTimeout(400);
+  check('board fills with quests', (await page.locator('.quest').count()) >= 2, `cards=${await page.locator('.quest').count()}`);
+  await page.evaluate(() => {
+    const v = (window as any).vertex;
+    v.state.shapes.line = 7;
+  });
+  await page.waitForTimeout(300);
+  await shot('03d-quests');
+  const e0 = (await state(page)).energy;
+  await page.locator('.quest', { hasText: 'Two Points Make a Line' }).locator('.quest-btn').click();
+  s = await state(page);
+  check('claiming delivers shapes and pays the reward', s.quests.done.first_lines !== undefined && s.shapes.line === 2 && s.energy > e0,
+    `lines=${s.shapes.line} energy ${Math.round(e0)}→${Math.round(s.energy)}`);
+  await page.locator('#tabs .tab', { hasText: 'Build' }).click();
+
   // 4. Late game: every shape on stage, full lattice
   await page.evaluate(() => {
     const v = (window as any).vertex;

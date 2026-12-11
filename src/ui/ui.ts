@@ -8,8 +8,10 @@ import type { Game } from '../core/game';
 import type { Synth } from '../audio/synth';
 import { iconSvg, svg } from '../render/geometry';
 import { glyph, h, reveal, setText } from './dom';
+import { QuestBoard } from './quests';
+import { QUEST_MAP } from '../data/quests';
 
-type Tab = 'build';
+type Tab = 'build' | 'quests';
 
 interface InvRow {
   row: HTMLElement;
@@ -127,6 +129,9 @@ export class UI {
   private tabBtns = {} as Record<Tab, HTMLButtonElement>;
   private tabPanes = {} as Record<Tab, HTMLElement>;
   private sheetTabs!: HTMLElement;
+  private sheetBtns: HTMLButtonElement[] = [];
+  private tab: Tab = 'build';
+  private quests!: QuestBoard;
 
   constructor(
     private game: Game,
@@ -147,6 +152,8 @@ export class UI {
       if (shape) this.toast(`Discovered: ${SHAPES[shape].name}`);
       else if (e.rank === 1) this.toast(`Proven: ${n.name}`);
     });
+    game.events.on('questNew', (e) => this.toast(`New quest: ${QUEST_MAP[e.id].name}`));
+    game.events.on('questDone', (e) => this.toast(`Solved: ${QUEST_MAP[e.id].name}`));
 
     const mute = $('btn-mute');
     const syncMute = () => mute.classList.toggle('off', game.state.settings.muted);
@@ -424,11 +431,21 @@ export class UI {
     window.addEventListener('resize', () => this.closeSlotMenu());
   }
 
-  /** Tap a chip: its menu (repeat / cancel). Nothing to do on an idle slot without repeat. */
-  private toggleSlotMenu(i: number): void {
+  /**
+   * A slot's menu is useful while it builds (repeat / cancel) and, once repeat is unlocked, when it's idle
+   * after a build: quick builds (a Line takes 3 s) finish before a player can tap them, so repeat has to be
+   * switchable afterwards too.
+   */
+  private slotMenuUsable(i: number): boolean {
     const s = this.game.state;
+    const slot = s.slots[i];
+    return !!slot && (!!slot.job || (eco.canRepeat(s) && !!slot.last));
+  }
+
+  /** Tap a chip: its menu (repeat / cancel). */
+  private toggleSlotMenu(i: number): void {
     if (this.menuSlot === i) return this.closeSlotMenu();
-    if (!s.slots[i].job && !(eco.canRepeat(s) && s.slots[i].repeat)) return this.closeSlotMenu();
+    if (!this.slotMenuUsable(i)) return this.closeSlotMenu();
     this.menuSlot = i;
     this.updateSlotMenu();
     const m = this.slotMenu.root;
@@ -455,12 +472,14 @@ export class UI {
     if (i < 0) return;
     const s = this.game.state;
     const slot = s.slots[i];
-    if (!slot.job && !slot.repeat) return this.closeSlotMenu();
+    if (!this.slotMenuUsable(i)) return this.closeSlotMenu();
     const m = this.slotMenu;
     const job = slot.job;
     setText(
       m.title,
-      job ? `${SHAPES[job.shape].name} · ${fmtTime(Math.max(0, job.duration - job.elapsed))}` : `Waiting for ${SHAPES[slot.last!].name}`,
+      job ? `${SHAPES[job.shape].name} · ${fmtTime(Math.max(0, job.duration - job.elapsed))}`
+      : slot.repeat ? `Waiting for ${SHAPES[slot.last!].name}`
+      : `Last: ${SHAPES[slot.last!].name}`,
     );
     m.repeat.hidden = !eco.canRepeat(s);
     setText(m.repeat, slot.repeat ? '⟲ Repeat: on' : '⟲ Repeat: off');
@@ -482,7 +501,9 @@ export class UI {
       return pane;
     };
     const buildPane = mk('build', 'Build');
-    nav.hidden = true;
+    const questPane = mk('quests', 'Quests');
+    this.quests = new QuestBoard(this.game, questPane, (id) => this.lattice.focus(id), (m) => this.toast(m));
+    nav.hidden = true; // shown once quests are sensed
 
     // Generators (top: always relevant)
     this.genHead = h('h3', { class: 'pane-head', text: 'Generators' });
@@ -551,27 +572,41 @@ export class UI {
   private buildSheetTabs(): void {
     const panels = $('panels');
     this.sheetTabs = $('sheet-tabs');
-    const btns: HTMLButtonElement[] = [];
-    const mk = (label: string, forms: boolean) => {
+    // Build and Quests are the menu's own tabs (its tab row is hidden here), Forms is the inventory.
+    const mk = (label: string, forms: boolean, tab: Tab | null) => {
       const b = h('button', { class: 'tab', text: label });
       b.addEventListener('click', () => {
         panels.classList.toggle('show-forms', forms);
-        for (const x of btns) x.classList.toggle('active', x === b);
+        if (tab) this.setTab(tab);
+        this.syncSheetTabs();
         panels.scrollTop = 0;
       });
-      btns.push(b);
+      this.sheetBtns.push(b);
       this.sheetTabs.append(b);
+      return b;
     };
-    mk('Build', false);
-    mk('Forms', true);
-    btns[0].classList.add('active');
+    mk('Build', false, 'build');
+    mk('Forms', true, null);
+    mk('Quests', false, 'quests').hidden = true;
+    this.syncSheetTabs();
+  }
+
+  private syncSheetTabs(): void {
+    const [build, forms, quests] = this.sheetBtns;
+    if (!quests) return;
+    const showForms = $('panels').classList.contains('show-forms');
+    build.classList.toggle('active', !showForms && this.tab === 'build');
+    forms.classList.toggle('active', showForms);
+    quests.classList.toggle('active', !showForms && this.tab === 'quests');
   }
 
   private setTab(tab: Tab): void {
+    this.tab = tab;
     for (const t of Object.keys(this.tabBtns) as Tab[]) {
       this.tabBtns[t].classList.toggle('active', t === tab);
       this.tabPanes[t].hidden = t !== tab;
     }
+    this.syncSheetTabs();
   }
 
   // ───────────────────────── per-frame update ─────────────────────────
@@ -637,7 +672,10 @@ export class UI {
       r.row.classList.toggle('busy', !!job);
       r.row.classList.toggle('waiting', !!waiting);
       r.row.classList.toggle('repeat', auto && slot.repeat);
-      r.row.title = job ? `${SHAPES[job.shape].name}: tap for repeat / cancel` : waiting ? `Waiting to repeat ${SHAPES[waiting].name}` : 'Idle';
+      r.row.title = job ? `${SHAPES[job.shape].name}: tap for repeat / cancel`
+        : waiting ? `Waiting to repeat ${SHAPES[waiting].name}`
+        : auto && slot.last ? `Idle: tap to repeat ${SHAPES[slot.last].name}`
+        : 'Idle';
     });
     this.updateSlotMenu();
 
@@ -660,6 +698,15 @@ export class UI {
       const afford = eco.canAfford(s, id);
       setRowState(c.row, afford && hasFree, !hasFree);
     }
+
+    // Quests: the tab appears when they're sensed; a dot marks a quest ready to claim.
+    reveal($('tabs'), !!rv.quests);
+    const ready = this.quests.readyCount() > 0;
+    this.tabBtns.quests.classList.toggle('badge', ready && this.tab !== 'quests');
+    const questSheet = this.sheetBtns[2];
+    reveal(questSheet, !!rv.quests);
+    questSheet.classList.toggle('badge', ready && !questSheet.classList.contains('active'));
+    this.quests.update(this.tab === 'quests' && !$('panels').classList.contains('show-forms'));
 
     // Pulse
     reveal(this.genHead, !!rv.pulse);

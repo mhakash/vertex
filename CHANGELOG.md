@@ -3,6 +3,35 @@
 Newest first. Each entry records **what** changed and **why** (the owner's feedback),
 so future work doesn't undo deliberate decisions.
 
+## Unreleased — Repeat for quick builds
+- **An idle slot's chip opens its menu too** (once Automaton is proven), titled "Last: Line", so ⟲ Repeat can be switched
+  on after the build has ended. *Why: a Line (3 s) finished before the owner could tap its chip, so repeat was out of reach
+  for quick builds.*
+
+## Unreleased — Lighter quest cards, a claim celebration
+- **Cards are compact**: icon + name, one line per goal (icon, short label like "Deliver Lines", count, thin bar),
+  reward chips (◇, E, shapes, ✦ boons). Flavor text moved to the tooltip; the Easy/Hard/Grind tags are gone (the tier stays
+  in the data for balancing). *Why: the owner found the cards too text-heavy.*
+- **Claiming celebrates**: the card shines and draws a check seal, sparks burst from the button, rewards fly in an arc to the
+  Energy / Insight counters or the shape's Forms row (which bump), boons float up, golden waves ring out on the stage, a
+  bell-like arpeggio plays (≤ 750 Hz), then the card folds away. One-shot Web Animations, no filters.
+- **Book of Problems moved** to ring 2 at −26° (new optional node field `angle`): at ring 1 its label overlapped Dissolution.
+
+## Unreleased — Quests
+- **A Quests board**, sensed at 6 Lines and opened by a new ring-1 Lattice node, **Book of Problems** (Insight branch,
+  30 E + 3 Lines). Until then the Quests tab shows a sealed hint that opens the Lattice at the node. Up to 5 quests are open
+  at once; new ones arrive one by one as the player grows, with a toast and a sound. *Why: the owner wanted tasks that
+  force players to use every feature, with progressive disclosure and a sense of discovery.*
+- **53 quests** (`config/quests.json`) from the first minute to the Hypersphere, tagged Easy / Hard / Grind: deliver shape
+  combinations and donate Energy or Insight (all lost on claim), build or hold N, discover a form, prove a node, reach an
+  Energy rate, spark/tap/dissolve N, raise Pulse/Tempo, run slots on repeat. A quest only appears once every shape it
+  names is known and the features it uses are revealed, so it never spoils anything.
+- **Rewards**: Energy, Insight, shapes, and small permanent boons (Lattice effect kinds, applied in `mods()`).
+  *Why small: bigger boons made the bot reach the Hypersphere 18–21% sooner; now it's ~10% sooner (7h04 → ~6h27), most of
+  it early, where quests steer builds toward what pays.*
+- Phones: Build / Forms / **Quests** sheet tabs. Dev panel: open / solve / clear quests. The sim bot plays quests and
+  prints when each appeared and was solved; the smoke test claims one.
+
 ## Unreleased — Pinned constructor
 - **The constructor stays put**: only the recipe list under it scrolls (desktop menu and the phone sheet; on phones the
   Forms list scrolls on its own too). Slots are small chips: shape icon, time left and a thin bar (plus the name where

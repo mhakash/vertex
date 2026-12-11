@@ -176,6 +176,15 @@ export class Synth {
     );
   }
 
+  /** A solved quest: a rising, bell-like arpeggio that settles on a soft chord. */
+  questSolved(): void {
+    if (!this.throttle('quest', 0.4)) return;
+    [2, 4, 5, 7, 9].forEach((step, i) =>
+      this.voice(scaleFreq(step), { attack: 0.03, decay: 1.6, gain: 0.04, when: i * 0.085, send: 0.7 }),
+    );
+    [4, 7, 9].forEach((step) => this.voice(scaleFreq(step), { attack: 0.25, decay: 2.4, gain: 0.022, when: 0.5, send: 0.8 }));
+  }
+
   error(): void {
     if (!this.throttle('error', 0.25)) return;
     this.voice(scaleFreq(-3), { attack: 0.01, decay: 0.18, gain: 0.04, send: 0 });

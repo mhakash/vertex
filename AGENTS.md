@@ -1,6 +1,6 @@
 # AGENTS.md — Vertex
 
-Browser incremental game about abstract geometry: click a point for Dots, build shapes (Line → … → Platonic solids → Sphere → fractals, 4D polytopes → **Hypersphere**, the end goal) in limited build slots. Shapes make **Energy**; selling gives **Insight ◇**; the radial skill tree **the Lattice** sells gradual upgrades. SVG art, procedural Web Audio. TypeScript + Vite, vanilla DOM + SVG, no framework.
+Browser incremental game about abstract geometry: click a point for Dots, build shapes (Line → … → Platonic solids → Sphere → fractals, 4D polytopes → **Hypersphere**, the end goal) in limited build slots. Shapes make **Energy**; selling gives **Insight ◇**; the radial skill tree **the Lattice** sells gradual upgrades; a **Quests** board (opened in the Lattice) sets tasks with small rewards. SVG art, procedural Web Audio. TypeScript + Vite, vanilla DOM + SVG, no framework.
 
 ## Owner decisions (don't reverse without asking)
 - Browser first (later PWA → Tauri → Capacitor). One dark theme, thin glowing strokes, abstract geometry.

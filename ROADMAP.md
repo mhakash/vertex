@@ -4,7 +4,9 @@ The backlog, open questions and ideas, in rough priority order. When you finish 
 move it to `CHANGELOG.md`.
 
 ## Next up (suggested)
-1. **Commissions (orders):** timed requests, e.g. "deliver 4 Hexagons + 2 Cubes within 10 min", that reward Insight or rare bonuses. They fit the management-sim theme, give an Insight source besides selling, and set short-term goals.
+1. **Quests follow-ups** (the board shipped, see CHANGELOG): playtest whether 5 open quests feel like a to-do list or a
+   choice; consider *timed* commissions ("deliver 4 Hexagons + 2 Cubes within 10 min") as a rarer quest kind, a way to set a
+   quest aside, and quests after the Hypersphere. The bot overclicks, so Dot goals (A Cloud of Points) are easier for it.
 2. **Shape milestones:** owning 10/25/50/100 of a shape gives a permanent small bonus and a visual change on the stage. There's always a next small target.
 3. **Early-game pacing check:** the owner wants reveals *slower and more gradual* (discovery added; Square at ~6m, Hexagon at ~27m for the bot). Playtest whether the "Unknown form" waits feel like anticipation or like a wall. Tune in `config/reveals.json` (thresholds) and the `forms` costs in `config/skills.json`.
 

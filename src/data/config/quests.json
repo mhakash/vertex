@@ -1,0 +1,356 @@
+{
+  "board": 5,
+  "quests": [
+    {
+      "id": "first_lines", "name": "Two Points Make a Line", "tier": "easy",
+      "flavor": "A straight line may be drawn from any point to any point. — Euclid",
+      "goal": {"deliver": {"line": 5}},
+      "reward": {"energy": 120}
+    },
+    {
+      "id": "many_points", "name": "Points Without Number", "tier": "grind", "icon": "dot",
+      "flavor": "Between any two points lies another, and another…",
+      "goal": {"sparks": 150},
+      "reward": {"effects": [{"kind": "sparkDots", "n": 1}]}
+    },
+    {
+      "id": "steady_beat", "name": "A Steady Beat", "tier": "easy", "icon": "dot",
+      "flavor": "Let the points arrive on their own.",
+      "goal": {"pulse": 2},
+      "reward": {"energy": 60, "effects": [{"kind": "pulse", "pct": 0.15}]}
+    },
+    {
+      "id": "first_postulate", "name": "The First Postulate", "tier": "easy",
+      "flavor": "Every proof stands on a few plain truths.",
+      "when": {"after": ["first_lines"]},
+      "goal": {"rank": {"euclid": 2}},
+      "reward": {"energy": 150, "shapes": {"line": 3}}
+    },
+    {
+      "id": "prop_i1", "name": "Proposition I.1", "tier": "easy",
+      "flavor": "On a given finite straight line, construct an equilateral triangle.",
+      "goal": {"know": ["triangle"], "build": {"triangle": 4}},
+      "reward": {"energy": 120, "effects": [{"kind": "prod", "target": "triangle", "pct": 0.05}]}
+    },
+    {
+      "id": "resonant_touch", "name": "Resonant Touch", "tier": "grind", "icon": "≋",
+      "flavor": "Touch the shapes drifting on the stage: each one hums with Energy.",
+      "when": {"built": {"line": 10}},
+      "goal": {"taps": 60},
+      "reward": {"effects": [{"kind": "tap", "pct": 0.5}]}
+    },
+    {
+      "id": "three_sides", "name": "Three Sides", "tier": "easy",
+      "flavor": "The first closed form, offered whole.",
+      "when": {"revealed": ["sell"]},
+      "goal": {"deliver": {"triangle": 4}},
+      "reward": {"insight": 20}
+    },
+    {
+      "id": "unmaking", "name": "To Understand, Take Apart", "tier": "easy", "icon": "◇",
+      "flavor": "Dissolve a few shapes and see what they were made of.",
+      "goal": {"sell": 6},
+      "reward": {"insight": 5, "effects": [{"kind": "sell", "pct": 0.05}]}
+    },
+
+    {
+      "id": "prop_i46", "name": "Proposition I.46", "tier": "easy",
+      "flavor": "On a given straight line, describe a square.",
+      "goal": {"know": ["square"], "build": {"square": 3}},
+      "reward": {"energy": 250, "effects": [{"kind": "prod", "target": "square", "pct": 0.05}]}
+    },
+    {
+      "id": "quickening", "name": "Quickening", "tier": "easy", "icon": "♩",
+      "flavor": "Faster hands, the same careful work.",
+      "goal": {"tempo": 2},
+      "reward": {"effects": [{"kind": "buildSpeed", "pct": 0.015}]}
+    },
+    {
+      "id": "offering", "name": "An Offering", "tier": "easy", "icon": "◇",
+      "flavor": "Give freely; understanding returns.",
+      "when": {"after": ["three_sides"], "revealed": ["square"]},
+      "goal": {"energy": 4000},
+      "reward": {"insight": 20}
+    },
+    {
+      "id": "bundle", "name": "A Bundle of Lines", "tier": "grind",
+      "flavor": "Keep them, all at once, before they become anything else.",
+      "when": {"revealed": ["square"]},
+      "goal": {"own": {"line": 30}},
+      "reward": {"effects": [{"kind": "prod", "target": "line", "pct": 0.075}]}
+    },
+    {
+      "id": "parallel_work", "name": "Parallel Work", "tier": "easy", "icon": "∥",
+      "flavor": "Two lines that never meet, each busy with its own task.",
+      "when": {"revealed": ["square"]},
+      "goal": {"slots": 2},
+      "reward": {"energy": 800, "effects": [{"kind": "buildSpeed", "pct": 0.01}]}
+    },
+    {
+      "id": "small_library", "name": "A Small Library", "tier": "grind", "icon": "§",
+      "flavor": "Twenty-five proofs, bound together.",
+      "when": {"revealed": ["square"]},
+      "goal": {"ranks": 25},
+      "reward": {"effects": [{"kind": "skillCost", "pct": 0.01}]}
+    },
+    {
+      "id": "five_fold", "name": "Five-fold", "tier": "easy",
+      "flavor": "A shape that cannot tile the plane, and does not mind.",
+      "goal": {"know": ["pentagon"], "build": {"pentagon": 2}},
+      "reward": {"energy": 1500, "effects": [{"kind": "prod", "target": "pentagon", "pct": 0.05}]}
+    },
+    {
+      "id": "flat_collection", "name": "The Flat Collection", "tier": "hard",
+      "flavor": "One of every flat form so far, laid side by side.",
+      "goal": {"deliver": {"line": 12, "triangle": 6, "square": 3, "pentagon": 1}},
+      "reward": {"insight": 45, "effects": [{"kind": "prod", "target": "plane", "pct": 0.02}]}
+    },
+
+    {
+      "id": "six_around_one", "name": "Six Around One", "tier": "easy",
+      "flavor": "Six circles fit exactly around a seventh.",
+      "goal": {"know": ["hexagon"], "build": {"hexagon": 3}},
+      "reward": {"insight": 15, "effects": [{"kind": "prod", "target": "hexagon", "pct": 0.05}]}
+    },
+    {
+      "id": "without_thought", "name": "Without Thought", "tier": "easy", "icon": "⟲",
+      "flavor": "Two constructors, each repeating its work.",
+      "when": {"after": ["parallel_work"], "revealed": ["hexagon"]},
+      "goal": {"repeating": 2},
+      "reward": {"energy": 4000}
+    },
+    {
+      "id": "honeycomb", "name": "The Honeycomb", "tier": "hard",
+      "flavor": "Bees knew it long before Hales proved it: hexagons divide a plane with the least wall.",
+      "goal": {"own": {"hexagon": 6}, "energy": 15000},
+      "reward": {"insight": 70, "effects": [{"kind": "prod", "target": "plane", "pct": 0.02}]}
+    },
+    {
+      "id": "dissolver", "name": "Dissolver", "tier": "grind", "icon": "◇",
+      "flavor": "Forty forms, returned to thought.",
+      "when": {"after": ["unmaking"], "revealed": ["hexagon"]},
+      "goal": {"sell": 40},
+      "reward": {"effects": [{"kind": "sell", "pct": 0.1}]}
+    },
+    {
+      "id": "steady_glow", "name": "A Steady Glow", "tier": "hard", "icon": "∿",
+      "flavor": "Enough light to read by.",
+      "when": {"revealed": ["hexagon"]},
+      "goal": {"rate": 800},
+      "reward": {"effects": [{"kind": "prod", "target": "all", "pct": 0.02}]}
+    },
+    {
+      "id": "leave_plane", "name": "Leaving the Plane", "tier": "easy",
+      "flavor": "Four triangles fold up into the simplest solid.",
+      "goal": {"know": ["tetrahedron"], "build": {"tetrahedron": 3}},
+      "reward": {"insight": 20, "effects": [{"kind": "prod", "target": "tetrahedron", "pct": 0.05}]}
+    },
+    {
+      "id": "tithe", "name": "Tithe", "tier": "hard", "icon": "◇",
+      "flavor": "A heavy gift. Something well made comes back.",
+      "when": {"revealed": ["tetrahedron"]},
+      "goal": {"energy": 40000, "insight": 30},
+      "reward": {"shapes": {"hexagon": 3}}
+    },
+    {
+      "id": "squaring_up", "name": "Squaring Up", "tier": "grind",
+      "flavor": "Forty squares, one after another.",
+      "when": {"revealed": ["tetrahedron"]},
+      "goal": {"build": {"square": 40}},
+      "reward": {"effects": [{"kind": "prod", "target": "square", "pct": 0.075}]}
+    },
+
+    {
+      "id": "volume", "name": "Volume", "tier": "easy",
+      "flavor": "Six squares close around an inside.",
+      "goal": {"know": ["cube"], "build": {"cube": 3}},
+      "reward": {"insight": 25, "effects": [{"kind": "prod", "target": "cube", "pct": 0.05}]}
+    },
+    {
+      "id": "euler_formula", "name": "V − E + F = 2", "tier": "easy", "icon": "χ",
+      "flavor": "Count the corners, take away the edges, add the faces. Always two.",
+      "when": {"revealed": ["cube"]},
+      "goal": {"rank": {"euler": 3}},
+      "reward": {"insight": 60}
+    },
+    {
+      "id": "mirror", "name": "Mirror Image", "tier": "easy",
+      "flavor": "Eight triangles, two pyramids, one reflection.",
+      "goal": {"know": ["octahedron"], "build": {"octahedron": 3}},
+      "reward": {"insight": 30, "effects": [{"kind": "prod", "target": "octahedron", "pct": 0.05}]}
+    },
+    {
+      "id": "duals", "name": "Duals", "tier": "hard",
+      "flavor": "Put a point in every face of a cube and you get an octahedron. And back again.",
+      "goal": {"own": {"cube": 4, "octahedron": 4}},
+      "reward": {"insight": 100, "effects": [{"kind": "prod", "target": "solid", "pct": 0.02}]}
+    },
+    {
+      "id": "triangle_mountain", "name": "A Mountain of Triangles", "tier": "grind",
+      "flavor": "Everything is wanting triangles. Make a hundred and fifty more.",
+      "when": {"revealed": ["octahedron"]},
+      "goal": {"build": {"triangle": 150}},
+      "reward": {"effects": [{"kind": "prod", "target": "triangle", "pct": 0.075}]}
+    },
+    {
+      "id": "allegro", "name": "Allegro", "tier": "grind", "icon": "♩",
+      "flavor": "Lively, and quick.",
+      "when": {"revealed": ["cube"]},
+      "goal": {"tempo": 8},
+      "reward": {"effects": [{"kind": "buildSpeed", "pct": 0.015}]}
+    },
+    {
+      "id": "proof_after_proof", "name": "Proof after Proof", "tier": "grind", "icon": "§",
+      "flavor": "A hundred ranks proven. The Lattice grows easier to climb.",
+      "when": {"revealed": ["cube"]},
+      "goal": {"ranks": 100},
+      "reward": {"effects": [{"kind": "skillCost", "pct": 0.02}]}
+    },
+    {
+      "id": "crowded", "name": "Crowded Corners", "tier": "easy",
+      "flavor": "Five triangles meet at every corner.",
+      "goal": {"know": ["icosahedron"], "build": {"icosahedron": 2}},
+      "reward": {"insight": 40, "effects": [{"kind": "prod", "target": "icosahedron", "pct": 0.05}]}
+    },
+    {
+      "id": "bright_day", "name": "Bright as Day", "tier": "hard", "icon": "∿",
+      "flavor": "The stage no longer needs the dark to glow.",
+      "when": {"revealed": ["icosahedron"]},
+      "goal": {"rate": 12000},
+      "reward": {"effects": [{"kind": "prod", "target": "all", "pct": 0.02}]}
+    },
+    {
+      "id": "contemplative_gift", "name": "A Contemplative Gift", "tier": "hard", "icon": "◌",
+      "flavor": "Give away what you understand; more arrives, slowly, forever.",
+      "when": {"revealed": ["icosahedron"]},
+      "goal": {"insight": 350},
+      "reward": {"effects": [{"kind": "insightRate", "n": 0.03}]}
+    },
+    {
+      "id": "quintessence", "name": "Quintessence", "tier": "easy",
+      "flavor": "The fifth element, for the heavens.",
+      "goal": {"know": ["dodecahedron"], "build": {"dodecahedron": 1}},
+      "reward": {"insight": 60, "effects": [{"kind": "prod", "target": "dodecahedron", "pct": 0.05}]}
+    },
+    {
+      "id": "five_elements", "name": "The Five Elements", "tier": "hard",
+      "flavor": "Fire, earth, air, water and aether, all given up at once.",
+      "goal": {"deliver": {"tetrahedron": 2, "cube": 2, "octahedron": 2, "icosahedron": 1, "dodecahedron": 1}},
+      "reward": {"insight": 250, "effects": [{"kind": "prod", "target": "all", "pct": 0.02}]}
+    },
+
+    {
+      "id": "endless_sides", "name": "Endless Sides", "tier": "easy",
+      "flavor": "A polygon with so many sides it forgot it had any.",
+      "goal": {"know": ["circle"], "build": {"circle": 1}},
+      "reward": {"insight": 100, "effects": [{"kind": "prod", "target": "circle", "pct": 0.05}]}
+    },
+    {
+      "id": "measuring_pi", "name": "Measuring π", "tier": "hard",
+      "flavor": "Hold two circles side by side and measure what they share.",
+      "goal": {"own": {"circle": 2}, "rank": {"pi": 2}},
+      "reward": {"insight": 400}
+    },
+    {
+      "id": "full_workshop", "name": "A Full Workshop", "tier": "easy", "icon": "∥",
+      "flavor": "Five constructors, all at work.",
+      "when": {"revealed": ["circle"]},
+      "goal": {"slots": 5},
+      "reward": {"insight": 300}
+    },
+    {
+      "id": "perfection", "name": "Perfection", "tier": "easy",
+      "flavor": "Every point the same distance from the center.",
+      "when": {"revealed": ["circle"]},
+      "goal": {"know": ["sphere"], "build": {"sphere": 1}},
+      "reward": {"insight": 250, "effects": [{"kind": "prod", "target": "all", "pct": 0.02}]}
+    },
+
+    {
+      "id": "gnomon", "name": "Gnomon", "tier": "easy",
+      "flavor": "Add a square, turn a quarter, and the shape stays the same.",
+      "goal": {"know": ["golden_spiral"], "build": {"golden_spiral": 2}},
+      "reward": {"insight": 300, "effects": [{"kind": "prod", "target": "pattern", "pct": 0.04}]}
+    },
+    {
+      "id": "cloud", "name": "A Cloud of Points", "tier": "grind",
+      "flavor": "Twenty thousand points, all held at once, all waiting.",
+      "when": {"revealed": ["golden_spiral"]},
+      "goal": {"own": {"dot": 20000}},
+      "reward": {"effects": [{"kind": "sparkEnergy", "pct": 0.01}]}
+    },
+    {
+      "id": "aperiodic", "name": "Aperiodic", "tier": "hard",
+      "flavor": "A tiling that never repeats, and the pentagons it grew from.",
+      "goal": {"deliver": {"penrose": 1, "pentagon": 10}},
+      "reward": {"insight": 1500}
+    },
+    {
+      "id": "coastline", "name": "Infinite Coastline", "tier": "easy",
+      "flavor": "How long is the coast? It depends on the ruler.",
+      "goal": {"know": ["koch"], "build": {"koch": 2}},
+      "reward": {"insight": 500, "effects": [{"kind": "prod", "target": "fractal", "pct": 0.04}]}
+    },
+    {
+      "id": "starlight", "name": "Starlight", "tier": "hard", "icon": "∿",
+      "flavor": "Bright enough to be seen from very far away.",
+      "when": {"revealed": ["koch"]},
+      "goal": {"rate": 500000},
+      "reward": {"effects": [{"kind": "prod", "target": "all", "pct": 0.02}]}
+    },
+    {
+      "id": "within_itself", "name": "Within Itself", "tier": "hard",
+      "flavor": "Three gaskets of tetrahedra, and a great deal of Energy to feed them.",
+      "goal": {"own": {"sierpinski": 3}, "energy": 300000000},
+      "reward": {"insight": 3000}
+    },
+    {
+      "id": "iteration", "name": "z ↦ z² + c", "tier": "easy",
+      "flavor": "One rule, repeated forever, and a coastline without end.",
+      "goal": {"know": ["mandelbrot"], "build": {"mandelbrot": 1}},
+      "reward": {"insight": 1000, "effects": [{"kind": "prod", "target": "all", "pct": 0.02}]}
+    },
+    {
+      "id": "deep_thought", "name": "Deep Thought", "tier": "hard", "icon": "◌",
+      "flavor": "Give away a great understanding. Insight returns, unbidden, ever after.",
+      "when": {"revealed": ["mandelbrot"]},
+      "goal": {"insight": 8000},
+      "reward": {"effects": [{"kind": "insightRate", "n": 0.12}]}
+    },
+
+    {
+      "id": "fourth_direction", "name": "A Fourth Direction", "tier": "easy",
+      "flavor": "Eight cubes, folded through a direction no one can point to.",
+      "goal": {"know": ["tesseract"], "build": {"tesseract": 2}},
+      "reward": {"insight": 4000, "effects": [{"kind": "prod", "target": "hyper", "pct": 0.04}]}
+    },
+    {
+      "id": "shadows", "name": "Shadow of Shadows", "tier": "hard",
+      "flavor": "Give up two four-dimensional forms and keep only their shadow.",
+      "goal": {"deliver": {"cell24": 1, "tesseract": 1}},
+      "reward": {"insight": 25000}
+    },
+    {
+      "id": "supernova", "name": "Supernova", "tier": "hard", "icon": "∿",
+      "flavor": "For a moment, brighter than everything else together.",
+      "when": {"revealed": ["cell24"]},
+      "goal": {"rate": 100000000},
+      "reward": {"effects": [{"kind": "prod", "target": "all", "pct": 0.02}]}
+    },
+    {
+      "id": "cabinet", "name": "A Cabinet of Forms", "tier": "hard",
+      "flavor": "One of everything, from the Line to the 600-cell, held at once.",
+      "goal": {"own": {"line": 1, "triangle": 1, "square": 1, "pentagon": 1, "hexagon": 1, "tetrahedron": 1, "cube": 1,
+        "octahedron": 1, "icosahedron": 1, "dodecahedron": 1, "circle": 1, "sphere": 1, "golden_spiral": 1, "penrose": 1,
+        "koch": 1, "sierpinski": 1, "mandelbrot": 1, "tesseract": 1, "cell24": 1, "cell600": 1}},
+      "reward": {"insight": 40000, "effects": [{"kind": "prod", "target": "all", "pct": 0.02}]}
+    },
+    {
+      "id": "glome", "name": "Every Dimension, Made One", "tier": "easy",
+      "flavor": "The sphere of four dimensions: the last problem.",
+      "when": {"revealed": ["cell600"]},
+      "goal": {"know": ["hypersphere"], "build": {"hypersphere": 1}},
+      "reward": {"insight": 100000}
+    }
+  ]
+}

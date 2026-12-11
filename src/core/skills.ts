@@ -2,6 +2,7 @@
  * Pure skill-tree logic: aggregated modifiers, costs, availability.
  */
 import { DISCOVERED_BY, SKILLS, SKILL_MAP, discoveryOf, type Effect, type ProdTarget, type SkillNode } from '../data/skills';
+import { QUEST_MAP } from '../data/quests';
 import { RULES } from '../data/rules';
 import { GROUP_NAMES, GROUPS, SHAPES, type ShapeGroup, type ShapeId } from '../data/shapes';
 import type { GameState, ShapeCounts } from './state';
@@ -20,6 +21,8 @@ export interface Mods {
   energyCost: { all: number; plane: number };
   skillCost: number;
   repeat: boolean;
+  /** The Quests board is open (a Lattice node unlocks it). */
+  quests: boolean;
 }
 
 function emptyMods(): Mods {
@@ -37,6 +40,7 @@ function emptyMods(): Mods {
     energyCost: { all: 0, plane: 0 },
     skillCost: 0,
     repeat: false,
+    quests: false,
   };
 }
 
@@ -79,14 +83,14 @@ function apply(m: Mods, e: Effect, ranks: number): void {
       m.skillCost += e.pct * ranks;
       break;
     case 'unlock':
-      if (e.feature === 'repeat' && ranks > 0) m.repeat = true;
+      if (ranks > 0) m[e.feature] = true;
       break;
     case 'discover':
       break; // read directly via isKnown()
   }
 }
 
-// Cache per state object + revision (skills change rarely, mods are read every tick).
+// Cache per state object + revision (skills and solved quests change rarely, mods are read every tick).
 const cache = new WeakMap<GameState, { rev: number; mods: Mods }>();
 
 export function mods(s: GameState): Mods {
@@ -97,6 +101,10 @@ export function mods(s: GameState): Mods {
     const node = SKILL_MAP[id];
     if (!node || rank <= 0) continue;
     for (const e of node.effects) apply(m, e, rank);
+  }
+  // Solved quests give small permanent boons through the same effect kinds.
+  for (const id of Object.keys(s.quests.done)) {
+    for (const e of QUEST_MAP[id]?.reward.effects ?? []) apply(m, e, 1);
   }
   cache.set(s, { rev: s.skillRev, mods: m });
   return m;
@@ -237,7 +245,7 @@ export function describeEffect(e: Effect, ranks: number, s?: GameState): string 
     case 'skillCost':
       return `Lattice costs −${pct(e.pct * ranks)}`;
     case 'unlock':
-      return 'Build slots can repeat their last build (⟲)';
+      return e.feature === 'quests' ? 'Opens the Quests board: problems to solve for rewards' : 'Build slots can repeat their last build (⟲)';
     case 'discover':
       return s && isKnown(s, e.shape) ? `Discovered: ${SHAPES[e.shape].name}` : 'Reveals an unknown form';
   }

@@ -4,14 +4,16 @@ Files: `data/config/skills.json`, `data/skills.ts`, `core/skills.ts`, `ui/lattic
 
 ## Data
 - Node = `{ id, branch, ring, lane, requires[], maxRank (0 = endless), effects[], cost: {energy, insight, shapes: [base, growth]}, icon, revealKey? }`.
-- Position: polar, `radius = ring × 130`, `angle = branchAngle + lane × 100 / radius`. Check overlap in `.smoke/05-lattice-full.png`.
+- Position: polar, `radius = ring × 145`, `angle = (node.angle ?? branchAngle) + lane × 100 / radius`. Check overlap in `.smoke/05-lattice-full.png`.
 - Ranks must stay expensive (steep growth, long research): owner decision.
 - Visibility: `open` (prerequisites met), `unknown` ("?", one step away), `hidden`. `revealKey` hides until that key is set.
+- `unlock` effects switch on a feature: `repeat` (Automaton) or `quests` (Book of Problems, Insight ring 1, revealKey `quests`).
 
 ## Effects (declarative)
 New effect kind: `Effect` union + `EFFECT_KINDS`/`parseEffect()` (`data/skills.ts`) → `apply()` (`core/skills.ts`) → `describeEffect()` → consume in `economy.ts`.
 
-`mods(s)` is cached per state and keyed on `s.skillRev`: **anything that changes `s.skills` must `s.skillRev++`**.
+`mods(s)` is cached per state and keyed on `s.skillRev`: **anything that changes `s.skills` (or solves a quest with boons) must `s.skillRev++`**.
+Quest rewards reuse these effect kinds (see `config/README.md` → quests.json).
 
 ## Timed research
 - `buySkill()` pays and starts `state.research` (one at a time); `update()` advances it; `finishResearch()` adds the rank, bumps `skillRev`, emits `skill`. So `skill` = completed; `researchStart`/`researchCancel` mark the rest.

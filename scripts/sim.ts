@@ -12,6 +12,8 @@
  *  - buys Lattice nodes when affordable (never spending shapes it needs for its goal)
  *  - sells surplus shapes for Insight when a Lattice node is only blocked by Insight
  *  - buys Pulse / Tempo when they cost less than ~30–40s of production
+ *  - plays quests: claims them when done (never with goal shapes), builds toward deliveries,
+ *    and taps / sells / buys Pulse / sets repeat when a quest on the board asks for it
  *
  * Output: time of first build of each shape + periodic snapshots + scarcity metrics.
  */
@@ -23,6 +25,8 @@ import * as eco from '../src/core/economy';
 import { Game } from '../src/core/game';
 import { createInitialState } from '../src/core/state';
 import { fmt, fmtTime } from '../src/core/format';
+import { QUESTS, QUEST_MAP } from '../src/data/quests';
+import * as qs from '../src/core/quests';
 
 const args = process.argv.slice(2);
 const HOURS = Number(args[args.indexOf('--hours') + 1]) || 16;
@@ -57,6 +61,10 @@ const sensedAt: Record<string, number> = {};
 game.events.on('reveal', (e) => {
   sensedAt[e.key] = t;
 });
+const questAt: Record<string, number> = {};
+game.events.on('questNew', (e) => (questAt[e.id] = t));
+let tapAcc = 0;
+let questCd = 0;
 const maxedAt: Record<string, number> = {};
 game.events.on('skill', (e) => {
   if (skillAt[e.id] === undefined) skillAt[e.id] = t;
@@ -141,6 +149,47 @@ function pick(id: ShapeId, depth = 0): ShapeId | 'energy' | 'shapes' {
   return ready ? 'energy' : blockedBy;
 }
 
+/** Shapes the board's open quests still want (deliveries, holdings, builds). */
+function questNeeds(): ShapeId[] {
+  const out: ShapeId[] = [];
+  for (const id of Object.keys(s.quests.active)) {
+    for (const p of qs.progress(s, id)) {
+      const r = p.req;
+      if (!p.met && (r.kind === 'deliver' || r.kind === 'own' || r.kind === 'build') && r.shape !== 'dot' && sk.isKnown(s, r.shape)) out.push(r.shape);
+    }
+  }
+  return out;
+}
+
+const boardWants = (kind: string) => Object.keys(s.quests.active).some((id) => qs.progress(s, id).some((p) => !p.met && p.req.kind === kind));
+
+function questStep() {
+  questCd -= DT;
+  if (questCd > 0) return;
+  questCd = 0.5;
+  const mark = earmarked(goal());
+  for (const id of Object.keys(s.quests.active)) {
+    if (!qs.isComplete(s, id)) continue;
+    // Never hand over shapes the current goal needs.
+    const ok = QUEST_MAP[id].goal.every((r) => r.kind !== 'deliver' || s.shapes[r.shape] - mark[r.shape] >= r.n);
+    if (ok) game.claimQuest(id);
+  }
+  for (const id of Object.keys(s.quests.active)) {
+    for (const p of qs.progress(s, id)) {
+      if (p.met) continue;
+      if (p.req.kind === 'pulse') game.buyPulse();
+      if (p.req.kind === 'repeating') s.slots.slice(0, p.need).forEach((sl, i) => !sl.repeat && game.toggleRepeat(i));
+    }
+  }
+  // Repeat was only for the quest: the bot plans every build itself.
+  const repeatQuest = Object.keys(s.quests.active).some((id) => QUEST_MAP[id].goal.some((r) => r.kind === 'repeating'));
+  if (!repeatQuest) s.slots.forEach((sl) => (sl.repeat = false));
+  if (boardWants('sell') && s.revealed.sell) {
+    const free = BUILDABLE.filter((id) => SHAPES[id].sellValue > 0 && s.shapes[id] - mark[id] >= 2).sort((a, b) => SHAPES[a].sellValue - SHAPES[b].sellValue);
+    if (free[0]) game.sell(free[0], 1);
+  }
+}
+
 function botStep() {
   const automated = eco.canRepeat(s);
   const minutes = t / 60;
@@ -183,6 +232,16 @@ function botStep() {
     };
     const buyable = SKILLS.filter(ok).sort((a, b) => sk.skillCost(s, a).energy - sk.skillCost(s, b).energy);
     if (buyable[0]) game.buySkill(buyable[0].id);
+  }
+
+  questStep();
+  // Tapping shapes on the stage: only when a quest asks (about one tap a second).
+  if (boardWants('taps')) {
+    tapAcc += DT;
+    if (tapAcc >= 1) {
+      tapAcc = 0;
+      game.tap('line');
+    }
   }
 
   // Generators: buy when cheap relative to income
@@ -232,6 +291,16 @@ function botStep() {
             r = rr;
             break;
           }
+        }
+      }
+    }
+    // Every third build serves an open quest.
+    if (r === 'shapes' && buildToggle % 3 === 0) {
+      for (const k of questNeeds()) {
+        const rr = pick(k);
+        if (rr !== 'energy' && rr !== 'shapes') {
+          r = rr;
+          break;
         }
       }
     }
@@ -315,6 +384,14 @@ for (const id of BUILDABLE) {
   console.log(`${line}   (+${fmtTime(at - prev)})`);
   prev = at;
 }
+console.log('\n── Quests (appeared → solved) ──');
+for (const q of QUESTS) {
+  const done = s.quests.done[q.id];
+  const at = questAt[q.id];
+  const tail = done !== undefined ? `${fmtTime(done).padStart(9)}  (open ${fmtTime(done - (at ?? done))})` : at !== undefined ? '     open' : '        —';
+  console.log(`  ${q.tier.padEnd(5)} ${q.name.padEnd(28)} ${(at === undefined ? '—' : fmtTime(at)).padStart(9)} ${tail}`);
+}
+console.log(`  solved ${Object.keys(s.quests.done).length}/${QUESTS.length}`);
 console.log('\n── Lattice (first rank → maxed) ──');
 const bought = SKILLS.filter((n) => skillAt[n.id] !== undefined).sort((a, b) => skillAt[a.id] - skillAt[b.id]);
 for (const n of bought) {

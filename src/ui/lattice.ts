@@ -53,7 +53,7 @@ interface NodeView {
 
 function nodePos(n: SkillNode): { x: number; y: number } {
   const rad = n.ring * RING;
-  const a = (BRANCHES[n.branch].angle * Math.PI) / 180 + (n.lane * LANE) / rad;
+  const a = ((n.angle ?? BRANCHES[n.branch].angle) * Math.PI) / 180 + (n.lane * LANE) / rad;
   return { x: Math.cos(a) * rad, y: Math.sin(a) * rad };
 }
 

@@ -502,6 +502,22 @@
       "cost": {"energy": [50, 3.85], "shapes": {"triangle": [2, 1.9]}}
     },
     {
+      "id": "problems",
+      "name": "Book of Problems",
+      "flavor": "Every proposition begins as a problem someone set.",
+      "branch": "insight",
+      "ring": 2,
+      "lane": 0,
+      "angle": -26,
+      "requires": [],
+      "maxRank": 1,
+      "time": 5,
+      "icon": "§",
+      "revealKey": "quests",
+      "effects": [{"kind": "unlock", "feature": "quests"}],
+      "cost": {"energy": [30, 1], "shapes": {"line": [3, 1]}}
+    },
+    {
       "id": "contemplation",
       "name": "Contemplation",
       "flavor": "Insight, arriving unbidden.",

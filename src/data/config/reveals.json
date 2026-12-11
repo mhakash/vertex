@@ -4,6 +4,7 @@
     {"key": "energy", "when": {"energy": 0.3}},
     {"key": "line", "when": {"built": {"dot": 10}}, "message": "Two points could be joined — the Constructor awakens"},
     {"key": "lattice", "when": {"built": {"line": 3}}, "message": "The Lattice opens — a tree of everything provable"},
+    {"key": "quests", "when": {"built": {"line": 6}}, "message": "Quests: problems worth solving. Prove the Book of Problems (Lattice)"},
     {"key": "pulse", "when": {"built": {"line": 5}}, "message": "Pulse — dots without clicking"},
     {"key": "triangle", "when": {"built": {"line": 8}}, "message": "Lines want to close in on something… (Lattice)"},
     {"key": "sell", "when": {"built": {"triangle": 3}}, "message": "Shapes can be dissolved into Insight ◇"},

@@ -93,7 +93,7 @@ A full-screen radial tree that grows out from the Origin (✳ Lattice button or 
 - Selecting a node opens its **detail card right beside the node** (right, else left; above/below on phones). The card follows
   the node as the camera moves, and the camera nudges itself if the card wouldn't fit. **Esc** closes the card, then the Lattice.
 
-- **71 nodes** in 7 branches; most have **5 ranks**; **8 endless nodes (∞)** sit at the outer edge as long-term sinks. That's 210 finite ranks in total.
+- **72 nodes** in 7 branches; most have **5 ranks**; **8 endless nodes (∞)** sit at the outer edge as long-term sinks. That's 210 finite ranks in total.
 - **Costs** per rank = `base × growth^rank` for each component: **Energy + Insight + Shapes** (consumed). Ranks are steep:
   typical growth per rank is ×3.9–4.6 Energy, ×2.3–2.4 Insight and ×1.9–2 shapes (endless nodes ×2.1–2.3 / ×1.6 / ×1.45).
   *Why: the owner found ranks far too easy (nodes went from first rank to 5/5 in minutes). Now a node takes 10 minutes
@@ -127,14 +127,46 @@ Schläfli Symbol (+40% Hyperspace) · Hopf Fibration (+30% Hyperspace, +4% every
 +1% everything per shape type owned) · Asymptote ∞ (+3% everything) · Golden Angle (+40% Patterns) · Self-Similarity (+40% Fractals) ·
 Hausdorff Dimension (+6% everything, +20% Fractals) · Chaos Game ∞ (+5% Fractals and Patterns)
 
-**Insight** (lower left): Dissolution (+15% sell value) · Contemplation (+1.2 ◇/min) · Conservation (−4% all build
+**Insight** (lower left): Book of Problems (opens the Quests board, see §8) · Dissolution (+15% sell value) · Contemplation (+1.2 ◇/min) · Conservation (−4% all build
 costs) · Axiomatic Method (−5% Lattice costs) · Proof by Induction (+3 ◇/min) · Library of Babel ∞ ·
 Gödel's Incompleteness (+12 ◇/min, +10% sell value)
 
 **Origin** (upper left): Point Density (+1 Dot per spark, 4 ranks) · Rhythm, Fibonacci (+20/30% Pulse) · Resonance
 (+50% tap Energy) · Static Charge (+1% income per spark) · Harmonic Series (+100% tap, +1% spark) · Zeno's Paradox ∞ (+10% Pulse)
 
-## 8. Gradual reveal and discovery
+## 8. Quests
+Small problems with rewards. They give the player a next task, push them to use every feature (tapping, selling, Pulse,
+Tempo, repeat, the Lattice) and turn shapes into a choice: keep them, or hand them over for a quest.
+- **Unlock:** sensed at **6 Lines** (toast, and a Quests tab with a sealed hint that opens the Lattice at the node).
+  The **Book of Problems** (Insight branch, ring 2, placed at −26° beside Euclid where its label has room; 30 E + 3 Lines, 5s) opens the board. The bot gets there at ~45s.
+- **The board** holds up to **5 open quests**. New ones join in list order as they become eligible, with a toast and a sound,
+  so the player only ever sees what's on the board (plus a "Solved" list): quests are discovered, never listed in advance.
+- **Eligible** when its `when` conditions hold (revealed keys, lifetime builds, earlier quests solved) *and* everything it
+  names is known: a quest never spoils a shape (a "discover" goal only needs the shape sensed and reads "the unknown form"),
+  and a goal about Pulse/Tempo/selling/repeat/a Lattice node waits until that feature is revealed.
+- **Goals** mix freely in one quest. Consumed when claimed: *deliver* shapes, *donate* Energy or Insight (they're lost).
+  Checked: build N since it appeared, hold N at once, discover a shape, prove a node to rank N, total ranks, dissolve N,
+  spark N, tap N, Pulse/Tempo level, Energy/s, slots, slots repeating.
+- **Cards** stay light: icon + name, one line per goal (small icon, short label, count, thin bar), reward chips
+  (◇ Insight, Energy, shapes, ✦ boons). The flavor line is the card's tooltip; difficulty isn't shown.
+  *Why: the owner found the first cards too text-heavy and didn't want Easy/Hard/Grind tags.*
+- **Claim** is manual (the button appears only when every goal is met; the card turns gold, the tab gets a dot and a
+  "Quest ready" toast). Claiming celebrates: a shine and a drawn check seal on the card, a burst of sparks, each reward
+  flies in an arc to its counter (which bumps), boons float up, three golden waves ring out from the stage's center point,
+  a bell-like arpeggio plays, then the card folds away.
+- **Rewards:** Energy, Insight, shapes, and small **permanent boons** that reuse the Lattice effect kinds (+1–2% all output,
+  +4–8% a group, +5–7.5% a shape, +1–1.5% build speed, −1–2% Lattice costs, small Insight/min, +1 Dot per spark…). They
+  count in `mods()` like Lattice ranks. *No discovery and no unlocks as rewards: those stay the Lattice's job.*
+- **Tiers** (design label in the data, not shown to the player): **Easy** (milestones and one-step tasks), **Hard** (big deliveries, donations, rates, holdings),
+  **Grind** (long counters: sparks, taps, 150 Triangles, 100 ranks, 20,000 Dots…).
+- **53 quests** from the first minute to the Hypersphere, in eras: Lines/Triangle → Square/Pentagon → Hexagon/Tetrahedron →
+  Platonic solids → Circle/Sphere → patterns and fractals → 4D. Data: `src/data/config/quests.json`.
+- *Balance (bot):* even with no rewards, quests steer the bot into more productive early builds (Cube 53m → 43m) while
+  costing it shapes and Energy (Hypersphere 7h04 → 7h47). With rewards it reaches the Hypersphere at ~6h15–6h30 (−10%),
+  mostly from the boons; resource rewards roughly repay what the quests take. Bigger boons sped it up 18–21%, which the
+  owner's "constant scarcity" rule doesn't allow.
+
+## 9. Gradual reveal and discovery
 Every shape after the Line goes through three stages:
 1. **Hidden.**
 2. **Sensed:** once you've built enough of the previous tier, a dashed **"Unknown form"** row appears in the build menu
@@ -143,7 +175,7 @@ Every shape after the Line goes through three stages:
 
 *Why: the owner felt reveals came too fast; making each form a mystery you have to work for keeps discovery meaningful.*
 
-Order and thresholds (lifetime builds): Line at **10 Dots** (free, no discovery) → Lattice at 3 Lines → Pulse at 5 Lines →
+Order and thresholds (lifetime builds): Line at **10 Dots** (free, no discovery) → Lattice at 3 Lines → Pulse at 5 Lines → Quests at 6 Lines →
 Triangle sensed at 8 Lines → selling at 3 Triangles → Square at 6 Triangles → Tempo at 2 Squares → Pentagon at 4 Squares →
 Hexagon at 2 Pentagons + 30 Triangles → Tetrahedron at 2 Hexagons (and the **Sphere** is sensed as the far goal) →
 Cube at 2 Tetrahedra + 20 Squares → Octahedron at 1 Cube → Icosahedron at 2 Octahedra →
@@ -152,35 +184,37 @@ Penrose at 2 Golden Spirals → Koch at 1 Penrose → Sierpiński at 2 Kochs →
 (and the **Hypersphere** is sensed at 1 Tesseract) → 24-cell at 2 Tesseracts → 600-cell at 2 24-cells.
 Rules live in `src/data/config/reveals.json`; discovery costs in `src/data/config/skills.json` (branch `forms`).
 
-## 9. Pacing (from `npm run sim`)
+## 10. Pacing (from `npm run sim`)
 A bot that plays efficiently and actively. A human is probably ~1.5–2× slower.
 
 | Shape | Sensed | Discovered | First built |
 |---|---|---|---|
 | Line | 3s | — | 5s |
-| Triangle | 30s | 1m17s | 1m25s |
-| Square | 2m39s | 4m13s | 4m43s |
-| Pentagon | 6m13s | 14m | 21m |
-| Hexagon | 21m | 26m | 26m |
-| Tetrahedron | 28m | 32m | 43m |
-| Cube | 45m | 50m | 53m |
-| Octahedron | 53m | 1h03m | 1h04m |
-| Icosahedron | 1h06m | 1h14m | 1h20m |
-| Dodecahedron | 1h20m | 1h24m | 1h27m |
-| Circle | 1h27m | 1h30m | 1h40m |
-| **Sphere** | 43m | 2h04m | **2h15m** |
-| Golden Spiral | 2h15m | 2h27m | 2h27m |
-| Penrose Tiling | 2h35m | 2h46m | 2h46m |
-| Koch Snowflake | 2h46m | 3h08m | 3h09m |
-| Sierpiński Tetrahedron | 3h14m | 3h37m | 3h38m |
-| Mandelbrot Set | 3h38m | 4h18m | 4h19m |
-| Tesseract | 4h19m | 4h51m | 5h09m |
-| 24-cell | 5h15m | 5h41m | 5h42m |
-| 600-cell | 5h44m | 6h08m | 6h09m |
-| **Hypersphere (end)** | 5h09m | 7h03m | **~7h04m** |
+| Triangle | 30s | 56s | 1m11s |
+| Square | 3m03s | 4m37s | 4m47s |
+| Pentagon | 6m49s | 14m | 17m |
+| Hexagon | 18m | 23m | 24m |
+| Tetrahedron | 26m | 35m | 35m |
+| Cube | 36m | 39m | 39m |
+| Octahedron | 39m | 55m | 56m |
+| Icosahedron | 57m | 1h02m | 1h03m |
+| Dodecahedron | 1h03m | 1h08m | 1h18m |
+| Circle | 1h18m | 1h33m | 1h38m |
+| **Sphere** | 35m | 1h58m | **2h08m** |
+| Golden Spiral | 2h08m | 2h17m | 2h17m |
+| Penrose Tiling | 2h19m | 2h32m | 2h32m |
+| Koch Snowflake | 2h32m | 2h57m | 2h57m |
+| Sierpiński Tetrahedron | 3h00m | 3h16m | 3h20m |
+| Mandelbrot Set | 3h20m | 3h53m | 3h54m |
+| Tesseract | 3h54m | 4h24m | 4h25m |
+| 24-cell | 4h30m | 4h54m | 4h55m |
+| 600-cell | 5h00m | 5h30m | 5h31m |
+| **Hypersphere (end)** | 4h25m | 6h15m | **~6h27m** |
 
-- A human is probably ~1.5–2× slower than the bot: roughly 3½–4½h to the Sphere and 10–14h to the Hypersphere.
-- Ranks are the long sink: ~155 ranks proven by the Sphere, ~233 by the Hypersphere (210 finite ranks exist, plus endless ones).
+- With quests (the bot claims them, builds toward deliveries and taps/sells/sets repeat when a quest asks). Before quests:
+  Sphere 2h15m, Hypersphere 7h04m. The bot solves 52 of 53 (the last is the Hypersphere itself).
+- A human is probably ~1.5–2× slower than the bot: roughly 3–4h to the Sphere and 10–13h to the Hypersphere.
+- Ranks are the long sink: ~150 ranks proven by the Sphere, ~230 by the Hypersphere (210 finite ranks exist, plus endless ones).
   Early nodes take 10–50 min from first rank to max, mid-game ones 1–4h. Research is busy ~89% of the time: one proof at a
   time is now a real bottleneck.
 - Energy is scarce: slots wait for Energy ~33% of the time (mostly late, when each new form is expensive).
@@ -189,12 +223,12 @@ A bot that plays efficiently and actively. A human is probably ~1.5–2× slower
 - Watch item: with Euclid's Postulates maxed, 3 Lines out-produce 1 Triangle, so a player has no Energy reason to build
   more Triangles until the Square is sensed. The reveal thresholds are what push it. The sim bot "explores" toward the next reveal.
 
-## 10. Presentation
-- **Layout:** top bar (resources, Lattice button, sound toggles, DEV) · the stage fills the screen; the inventory (left) and Constructor + build menu (right) float over its edges and fade into it. Phones: the menus are a sheet under the stage with Build / Forms tabs.
+## 11. Presentation
+- **Layout:** top bar (resources, Lattice button, sound toggles, DEV) · the stage fills the screen; the inventory (left) and Constructor + build menu (right) float over its edges and fade into it. Phones: the menus are a sheet under the stage with Build / Forms / Quests tabs; wider screens have Build / Quests tabs in the menu.
 - **Stage:** fixed SVG viewBox. Shapes orbit in loose, slightly elliptical bands (higher tiers further in). The center holds the spark point, slot progress arcs and an outline of the shape being built, which draws itself. The 3D solids and the Sphere are real rotating wireframes. Above the display cap, instances are recycled (fade out/in), so arrivals are always animated. Tapping a shape gives a ripple, a note and Energy.
 - **Audio:** procedural Web Audio in a pentatonic scale, sine-only, ~150–900 Hz, soft attacks, echo, master lowpass. Generative ambience (sparse soft notes) has its own toggle (∿); ♪ mutes everything.
-- **Toasts:** reveal messages and new Lattice nodes, max 4 on screen.
+- **Toasts:** reveal messages, new Lattice nodes, new / ready / solved quests, max 4 on screen.
 
-## 11. Tech
+## 12. Tech
 Vite + TypeScript, vanilla DOM + SVG, no framework. Fixed 20 Hz logic tick + rAF rendering.
 localStorage save (key `vertex.save.v5`, autosave every 10s). See `docs/architecture.md`.

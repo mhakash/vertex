@@ -15,6 +15,10 @@ export type GameEvents = {
   pulse: { level: number };
   tempo: { level: number };
   reveal: { key: string; message?: string };
+  /** A quest appeared on the board. */
+  questNew: { id: string };
+  /** A quest was claimed (goods paid, reward given). */
+  questDone: { id: string };
   fail: { reason: string };
 };
 

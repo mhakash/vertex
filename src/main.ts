@@ -41,6 +41,8 @@ game.events.on('researchStart', () => synth.buildStart(2));
 game.events.on('pulse', () => synth.buildStart(0));
 game.events.on('tempo', () => synth.buildStart(3));
 game.events.on('reveal', (e) => e.message && synth.reveal());
+game.events.on('questNew', () => synth.reveal());
+game.events.on('questDone', () => synth.questSolved());
 game.events.on('fail', () => synth.error());
 
 // Audio can only start after a user gesture. pointerdown alone is enough on desktop and iOS,

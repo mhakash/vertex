@@ -38,8 +38,12 @@ export type Effect =
   | { kind: 'insightRate'; n: number } // Insight per second
   | { kind: 'energyCost'; target: 'all' | 'plane'; pct: number } // reduction
   | { kind: 'skillCost'; pct: number } // reduces Energy & Insight costs of skills
-  | { kind: 'unlock'; feature: 'repeat' }
+  | { kind: 'unlock'; feature: UnlockFeature }
   | { kind: 'discover'; shape: ShapeId }; // makes a sensed shape known (named, buildable)
+
+/** Features a node can switch on: repeat builds (⟲), and the Quests board. */
+export type UnlockFeature = 'repeat' | 'quests';
+const UNLOCK_FEATURES: readonly UnlockFeature[] = ['repeat', 'quests'];
 
 /** [base, growth] — cost at rank r = base * growth^r */
 type Curve = [number, number];
@@ -57,6 +61,8 @@ export interface SkillNode {
   branch: BranchId;
   ring: number;
   lane: number;
+  /** Optional: place it at this angle instead of its branch's (it keeps the branch's colour and name). */
+  angle?: number;
   requires: string[];
   maxRank: number; // 0 = endless
   /** Optional: seconds to prove rank 1 (overrides the ring-based default in economy.json `research`). */
@@ -101,7 +107,8 @@ const EFFECT_KINDS = [
   'tap', 'sell', 'insightRate', 'energyCost', 'skillCost', 'unlock', 'discover',
 ] as const satisfies readonly Effect['kind'][];
 
-function parseEffect(v: unknown, w: string): Effect {
+/** Also used for quest rewards (`config/quests.json`). */
+export function parseEffect(v: unknown, w: string): Effect {
   const e = obj(v, w);
   const kind = oneOf(e.kind, EFFECT_KINDS, `${w}.kind`);
   const pct = () => num(e.pct, `${w}.pct`);
@@ -118,7 +125,7 @@ function parseEffect(v: unknown, w: string): Effect {
     case 'insightRate':
       return { kind, n: n() };
     case 'unlock':
-      return { kind, feature: oneOf(e.feature, ['repeat'] as const, `${w}.feature`) };
+      return { kind, feature: oneOf(e.feature, UNLOCK_FEATURES, `${w}.feature`) };
     case 'discover':
       return { kind, shape: oneOf(e.shape, SHAPE_IDS, `${w}.shape`) };
     default:
@@ -166,6 +173,7 @@ function parseNode(v: unknown, i: number): SkillNode {
   };
   if (d.revealKey !== undefined) node.revealKey = str(d.revealKey, `${w}.revealKey`);
   if (d.time !== undefined) node.time = num(d.time, `${w}.time`, { min: 0 });
+  if (d.angle !== undefined) node.angle = num(d.angle, `${w}.angle`);
   return node;
 }
 

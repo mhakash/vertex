@@ -12,13 +12,15 @@ src/
     config/*.json    ★ every balance number (field reference: config/README.md)
                      economy (start, slots, spark, tap, Pulse, Tempo, floors) · shapes (13 shapes)
                      skills (Lattice layout, branches, nodes) · reveals (key → condition → toast)
+                     quests (board size, every quest: when, goals, rewards)
     check.ts         validation: bad JSON throws "[config] file path: problem" at load
-    shapes.ts rules.ts skills.ts reveals.ts   load + validate the JSON → typed constants
+    shapes.ts rules.ts skills.ts reveals.ts quests.ts   load + validate the JSON → typed constants
   core/              game logic, DOM-free (the simulator runs it in Node)
     state.ts         GameState + createInitialState()
     game.ts          Game: actions (spark, startBuild, sell, buySkill, buyPulse, buyTempo…), update(dt), simulate()
     economy.ts       pure formulas: costs, production, build time, slots, spark/tap/pulse/sell, insight
-    skills.ts        Lattice logic: cached modifiers, costs, fog of war, effect text
+    skills.ts        Lattice logic: cached modifiers (incl. solved quests' boons), costs, fog of war, effect text
+    quests.ts        quest logic: eligibility, progress, goal/reward text (Game owns fillBoard/claimQuest)
     events.ts        typed emitter · save.ts localStorage save/export/import · format.ts fmt/fmtInt/fmtTime
   render/
     geometry.ts      SVG helpers, polygons, 3D/4D wireframes + projection, drawShape(), iconSvg()
@@ -27,6 +29,7 @@ src/
     dom.ts           h(), reveal(), setText(), glyph()
     ui.ts            top bar, inventory, slots, build menu, toasts
     lattice.ts       skill tree overlay (see lattice.md)
+    quests.ts        Quests tab: sealed hint, quest cards, solved list
   audio/synth.ts     procedural Web Audio: pentatonic voices, echo, lowpass, ambience
   dev/devtools.ts    dev panel + window.vertex
 scripts/             sim.ts (balance bot) · smoke.ts (browser test) · perf.ts (CPU per scenario)
@@ -54,6 +57,14 @@ scripts/             sim.ts (balance bot) · smoke.ts (browser test) · perf.ts 
 - **Sensed** when its reveal key is set (`reveals.json`); **known** once its `discover` node (branch `forms`) is proven. `sk.isKnown(s, id)` decides; shapes with no discovery node (Dot, Line) are known when sensed. `DISCOVERED_BY` (`data/skills.ts`) maps shape → node.
 - Unknown shapes can't be built, show as a "?" Unknown form row (click → `lattice.focus(node)`), are hidden from inventory; Lattice nodes mentioning them are hidden.
 - Dev "Reveal all" also proves every discovery node.
+
+## Quests
+- `state.quests.active` (id → counter snapshot, key order = board order) and `state.quests.done` (id → play time).
+- `game.fillBoard()` runs every `update()` (and after a claim): while fewer than `board` are open, the first eligible quests
+  in `quests.json` order join, each emitting `questNew`. "Since" goals subtract the snapshot taken then.
+- `game.claimQuest(id)`: checks `qs.isComplete`, takes deliveries/donations, gives the reward, `s.skillRev++` if it has
+  boons (they're applied in `mods()`), emits `questDone`. Dev "Solve board" uses the same path without taking anything.
+- The board opens when `mods(s).quests` is true (a node with `{"kind": "unlock", "feature": "quests"}`).
 
 ## Save
 - Pre-release, no migrations: on an incompatible change bump the key in `src/core/save.ts` and add the old one to `OLD_KEYS`.

@@ -48,6 +48,7 @@ function merge(data: Partial<GameState>): GameState {
     ...data,
     shapes: { ...base.shapes, ...data.shapes },
     revealed: { ...base.revealed, ...data.revealed },
+    quests: { active: { ...data.quests?.active }, done: { ...data.quests?.done } },
     stats: {
       ...base.stats,
       ...data.stats,

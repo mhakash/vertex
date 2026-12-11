@@ -385,6 +385,8 @@ h3 { margin: 12px 0 6px; font-size: 11px; font-weight: 500; color: var(--muted);
   #panels.tabbed #menu { gap: 10px; }
   #panels.tabbed #tab-content { -webkit-overflow-scrolling: touch; padding-bottom: calc(16px + env(safe-area-inset-bottom)); }
   #panels.tabbed #constructor > h2 { display: none; }
+  /* Quests is a sheet tab of its own on phones: no second tab row inside the menu. */
+  #panels.tabbed #tabs { display: none !important; }
   /* Phones: six chips fit one row (they stack icon over time when narrow). */
   .slots { grid-template-columns: repeat(auto-fit, minmax(48px, 1fr)); gap: 5px; }
   .slot { height: 38px; padding: 0 4px; }
@@ -566,6 +568,113 @@ h3 { margin: 12px 0 6px; font-size: 11px; font-weight: 500; color: var(--muted);
 .ld-bar { height: 3px; border-radius: 2px; background: rgba(255, 255, 255, 0.06); overflow: hidden; display: none; }
 .lattice-detail.proving .ld-bar { display: block; }
 .ld-bar-fill { height: 100%; background: var(--c); transform-origin: left; transform: scaleX(0); box-shadow: 0 0 8px var(--c); }
+
+/* ── Quests tab: one compact card per open quest (ui/quests.ts) ── */
+.quest-list { display: flex; flex-direction: column; gap: 8px; }
+.quest {
+  --q: #ffd58a;
+  position: relative; overflow: hidden;
+  display: flex; flex-direction: column; gap: 7px; padding: 9px 11px 10px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  transition: border-color 0.3s, background 0.3s, box-shadow 0.3s;
+}
+.quest.ready {
+  border-color: color-mix(in srgb, var(--q) 55%, transparent);
+  background: color-mix(in srgb, var(--q) 6%, var(--panel));
+  box-shadow: 0 0 18px color-mix(in srgb, var(--q) 14%, transparent);
+}
+.quest-head { display: flex; align-items: center; gap: 8px; }
+.quest-icon { flex: none; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; }
+.quest-glyph { color: var(--muted); font-size: 13px; line-height: 1; }
+.quest-icon .quest-glyph { color: var(--q); font-size: 15px; }
+.quest-name { flex: 1; min-width: 0; font-size: 13px; letter-spacing: 0.01em; }
+.quest.ready .quest-name, .quest.solving .quest-name { color: var(--q); }
+
+.quest-goals { display: flex; flex-direction: column; gap: 6px; }
+.quest-goal {
+  display: grid; grid-template-columns: 14px 1fr auto; column-gap: 7px; row-gap: 4px; align-items: center;
+  font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums;
+}
+.quest-goal-icon { display: flex; justify-content: center; opacity: 0.85; }
+.quest-goal-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text); opacity: 0.85; }
+.quest-goal-count { font-size: 11px; }
+.quest-goal.met .quest-goal-text { opacity: 0.5; }
+.quest-goal.met .quest-goal-count { color: var(--q); }
+.quest-goal-bar { grid-column: 2 / -1; height: 2px; border-radius: 1px; background: rgba(255, 255, 255, 0.06); overflow: hidden; }
+.quest-goal-fill {
+  display: block; height: 100%; background: var(--accent); opacity: 0.7;
+  transform-origin: left; transform: scaleX(0); transition: transform 0.4s ease-out, background 0.3s;
+}
+.quest-goal.met .quest-goal-fill { background: var(--q); }
+
+.quest-reward { display: flex; flex-wrap: wrap; gap: 4px; }
+.quest-chip {
+  display: inline-flex; align-items: center; gap: 4px; padding: 1px 7px; border-radius: 10px;
+  font-size: 10.5px; line-height: 16px; font-variant-numeric: tabular-nums; color: var(--muted);
+  border: 1px solid var(--line-strong);
+}
+.quest-chip-insight { color: var(--insight); border-color: rgba(201, 167, 255, 0.3); }
+.quest-chip-energy { color: var(--accent); border-color: rgba(127, 219, 255, 0.28); }
+.quest-chip-boon { color: var(--q, #ffd58a); border-color: rgba(255, 213, 138, 0.3); }
+.quest-chip-star { font-size: 9px; }
+
+.quest-btn {
+  padding: 7px; border-radius: 8px; font-size: 12px; letter-spacing: 0.08em; color: var(--q);
+  background: color-mix(in srgb, var(--q) 12%, transparent); border: 1px solid color-mix(in srgb, var(--q) 55%, transparent);
+  animation: quest-ready-in 0.35s ease-out;
+}
+.quest-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--q) 24%, transparent); }
+.quest-btn:active:not(:disabled) { transform: translateY(1px); }
+.quest-btn:disabled { cursor: default; }
+@keyframes quest-ready-in { from { opacity: 0; transform: translateY(-3px); } to { opacity: 1; transform: none; } }
+
+/* Claimed: a shine sweeps across, the icon becomes a drawn check seal, then the card folds (ui/quests.ts). */
+.quest.solving {
+  border-color: var(--q); background: color-mix(in srgb, var(--q) 10%, var(--panel));
+  box-shadow: 0 0 26px color-mix(in srgb, var(--q) 28%, transparent);
+  animation: quest-pop 0.45s ease-out;
+}
+.quest.solving::after {
+  content: ''; position: absolute; inset: -20% auto -20% 0; width: 45%; pointer-events: none;
+  background: linear-gradient(100deg, transparent, rgba(255, 236, 190, 0.22), transparent);
+  transform: translateX(-120%) skewX(-12deg); animation: quest-shine 0.9s ease-out forwards;
+}
+@keyframes quest-pop { 0% { transform: scale(1); } 35% { transform: scale(1.025); } 100% { transform: scale(1); } }
+@keyframes quest-shine { to { transform: translateX(330%) skewX(-12deg); } }
+.quest-seal { overflow: visible; }
+.quest-seal circle, .quest-seal path {
+  fill: none; stroke: var(--q); stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 1; stroke-dashoffset: 1;
+}
+.quest-seal circle { animation: quest-draw 0.45s ease-out forwards; }
+.quest-seal path { animation: quest-draw 0.3s 0.3s ease-out forwards; }
+@keyframes quest-draw { to { stroke-dashoffset: 0; } }
+
+.quest-fx { position: fixed; inset: 0; z-index: 85; pointer-events: none; overflow: hidden; }
+.quest-spark { position: absolute; left: 0; top: 0; border-radius: 50%; will-change: transform, opacity; }
+.quest-fly {
+  position: absolute; left: 0; top: 0; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap;
+  padding: 2px 9px; border-radius: 12px; font-size: 12px; font-variant-numeric: tabular-nums;
+  background: rgba(14, 17, 28, 0.92); border: 1px solid var(--line-strong); will-change: transform, opacity;
+}
+.quest-fly.quest-chip-insight { color: var(--insight); border-color: rgba(201, 167, 255, 0.5); box-shadow: 0 0 12px rgba(201, 167, 255, 0.3); }
+.quest-fly.quest-chip-energy { color: var(--accent); border-color: rgba(127, 219, 255, 0.5); box-shadow: 0 0 12px rgba(127, 219, 255, 0.3); }
+.quest-fly.quest-chip-shape { color: var(--text); }
+.quest-boon-float {
+  position: absolute; left: 0; top: 0; white-space: nowrap; font-size: 12px; letter-spacing: 0.04em;
+  color: #ffd58a; text-shadow: 0 0 10px rgba(255, 213, 138, 0.55); will-change: transform, opacity;
+}
+/* A counter a reward just landed on. */
+.bump { animation: bump 0.45s ease-out; }
+@keyframes bump { 0% { transform: scale(1); } 30% { transform: scale(1.18); text-shadow: 0 0 12px currentColor; } 100% { transform: scale(1); } }
+/* Transforms need a box: the counters are inline spans. */
+.res-val { display: inline-block; }
+
+.quest-note { font-size: 11px; color: var(--muted); font-style: italic; padding: 6px 2px; }
+.quest-solved { font-size: 12px; color: var(--muted); margin-top: 4px; }
+.quest-solved summary { cursor: pointer; letter-spacing: 0.1em; text-transform: uppercase; font-size: 10px; padding: 4px 2px; }
+.quest-solved-list { display: flex; flex-direction: column; gap: 2px; padding: 4px 2px 0 12px; }
+.quest-solved-item::before { content: '✓  '; color: #ffd58a; }
 
 /* ── Power saver: stop endless decorative animations ── */
 body.power-saver *, body.power-saver *::before, body.power-saver *::after { animation-iteration-count: 1 !important; }

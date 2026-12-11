@@ -217,6 +217,10 @@ export class Stage {
     game.events.on('buildStart', (e) => {
       this.absorbSlot = e.slot;
     });
+    // A solved quest: three slow golden waves from the center.
+    game.events.on('questDone', () => {
+      for (let i = 0; i < 3; i++) this.ring(0, 0, 14, 210 + i * 60, '#ffd58a', 1.5 + i * 0.2, i * 0.18, 1.6 - i * 0.3);
+    });
     game.events.on('sell', () => {
       this.removeMode = 'dissolve';
     });
@@ -639,9 +643,9 @@ export class Stage {
 
   // ───────────── effects ─────────────
 
-  private ring(x: number, y: number, r0: number, r1: number, color: string, dur: number): void {
-    const el = svg('circle', { cx: x, cy: y, r: r0, fill: 'none', stroke: color, 'stroke-width': 1.2 }, this.fxLayer);
-    this.fx.push({ el, start: this.lastT, dur, kind: 'ring', x, y, r0, r1 });
+  private ring(x: number, y: number, r0: number, r1: number, color: string, dur: number, delay = 0, width = 1.2): void {
+    const el = svg('circle', { cx: x, cy: y, r: r0, fill: 'none', stroke: color, 'stroke-width': width, opacity: 0 }, this.fxLayer);
+    this.fx.push({ el, start: this.lastT + delay, dur, kind: 'ring', x, y, r0, r1 });
   }
 
   private text(x: number, y: number, str: string, color: string): void {
@@ -652,6 +656,7 @@ export class Stage {
 
   private updateFx(t: number): void {
     this.fx = this.fx.filter((f) => {
+      if (t < f.start) return true; // delayed: still invisible
       const k = clamp01((t - f.start) / f.dur);
       if (f.kind === 'ring') {
         f.el.setAttribute('r', lerp(f.r0, f.r1, easeOut(k)).toFixed(1));

@@ -40,6 +40,12 @@ export interface GameState {
   tempoLevel: number;
   slots: SlotState[];
   revealed: Record<string, boolean>;
+  quests: {
+    /** On the board: quest id → counters when it appeared ("since" goals count from there). Key order = board order. */
+    active: Record<string, Record<string, number>>;
+    /** Solved: quest id → play time (s) when solved. */
+    done: Record<string, number>;
+  };
   stats: {
     playTime: number;
     clicks: number;
@@ -77,6 +83,7 @@ export function createInitialState(): GameState {
     tempoLevel: 0,
     slots: [], // filled to the slot count by Game
     revealed: {},
+    quests: { active: {}, done: {} },
     stats: {
       playTime: 0,
       clicks: 0,
