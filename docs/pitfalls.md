@@ -10,6 +10,7 @@
 ## Layout
 - `#panels` is `display: contents` on wide screens (three grid columns) and the single scroll area under a pinned stage at ≤900px.
 - The stage always spans the whole layout *under* the panels, which fade into it (`--inv-w`/`--menu-w` offset the SVG center). ≥901px: desktop + tablet landscape (slimmer panels ≤1280px); ≤900px: menu sheet with Build/Forms tabs (`#sheet-tabs`, once both revealed).
+- The constructor is pinned: `#menu` doesn't scroll, `#tab-content` does (and `#inventory` in the tabbed phone sheet). Slots are chips (container query stacks them when narrow); 6 must fit one row on a phone.
 - No `backdrop-filter` (blurs the animated stage on the CPU each frame). Don't make `#layout` or the page scroll on small screens: the stage stays visible.
 - z-index: Lattice 50, toasts 80, dev panel 100.
 

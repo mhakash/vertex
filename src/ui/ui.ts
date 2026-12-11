@@ -3,7 +3,7 @@ import { DISCOVERED_BY, SKILL_MAP, discoveryOf } from '../data/skills';
 import * as sk from '../core/skills';
 import { Lattice } from './lattice';
 import * as eco from '../core/economy';
-import { fmt, fmtInt, fmtTime } from '../core/format';
+import { fmt, fmtInt, fmtShort, fmtTime } from '../core/format';
 import type { Game } from '../core/game';
 import type { Synth } from '../audio/synth';
 import { iconSvg, svg } from '../render/geometry';
@@ -14,8 +14,21 @@ type Tab = 'build';
 interface InvRow {
   row: HTMLElement;
   count: HTMLElement;
-  rate: HTMLElement;
   sell: HTMLButtonElement;
+}
+
+/** The Forms pop-up (one, shared): opened by tapping a row, floats beside it like the Lattice card. */
+interface InvCard {
+  root: HTMLElement;
+  icon: HTMLElement;
+  name: HTMLElement;
+  meta: HTMLElement;
+  flavor: HTMLElement;
+  each: HTMLElement;
+  total: HTMLElement;
+  sellInfo: HTMLElement;
+  sellBtns: HTMLElement;
+  sellAll: HTMLButtonElement[];
 }
 
 /** The Lattice mark: eight spokes around a hub, drawn (a ✳ character renders as emoji on iOS). */
@@ -65,10 +78,20 @@ function setRowState(row: HTMLElement, ready: boolean, busy: boolean): void {
   row.setAttribute('aria-disabled', String(!ready));
 }
 
+/** A constructor slot as a small chip (icon, time, bar); ⟲ and ✕ live in its tap menu. */
 interface SlotRow {
-  row: HTMLElement;
+  row: HTMLButtonElement;
+  icon: HTMLElement;
   label: HTMLElement;
+  time: HTMLElement;
   bar: HTMLElement;
+  /** Shape whose icon is shown (null = empty). */
+  shape: ShapeId | null;
+}
+
+interface SlotMenu {
+  root: HTMLElement;
+  title: HTMLElement;
   repeat: HTMLButtonElement;
   cancel: HTMLButtonElement;
 }
@@ -83,6 +106,8 @@ export class UI {
   private insightVal!: HTMLElement;
   private inv = new Map<ShapeId, InvRow>();
   private invTitle!: HTMLElement;
+  private openInv: ShapeId | null = null;
+  private invCard!: InvCard;
   private cards = new Map<ShapeId, ShapeRow>();
   /** "?" rows for shapes that are sensed but not yet discovered. */
   private mysteries = new Map<ShapeId, HTMLButtonElement>();
@@ -97,6 +122,8 @@ export class UI {
   private genHead!: HTMLElement;
   private slotWrap!: HTMLElement;
   private slots: SlotRow[] = [];
+  private slotMenu!: SlotMenu;
+  private menuSlot = -1;
   private tabBtns = {} as Record<Tab, HTMLButtonElement>;
   private tabPanes = {} as Record<Tab, HTMLElement>;
   private sheetTabs!: HTMLElement;
@@ -184,7 +211,6 @@ export class UI {
     for (const id of SHAPE_IDS) {
       const def = SHAPES[id];
       const count = h('span', { class: 'inv-count' });
-      const rate = h('span', { class: 'inv-rate' });
       const sell = h('button', {
         class: 'btn-sell',
         title: `Dissolve 1 ${def.name} into ${def.sellValue} Insight\nShift: ×10   Alt: all`,
@@ -192,19 +218,155 @@ export class UI {
       });
       sell.hidden = true;
       sell.addEventListener('click', (e) => {
+        e.stopPropagation(); // selling isn't a tap on the row (which opens its card)
         const n = e.altKey ? Infinity : e.shiftKey ? 10 : 1;
         this.game.sell(id, n);
       });
-      const row = h('div', { class: `inv-row inv-${id}` }, [
+
+      const row = h('div', { class: `inv-row inv-${id}`, attrs: { role: 'button', tabindex: '0' } }, [
         iconSvg(id),
-        h('div', { class: 'inv-main' }, [h('span', { class: 'inv-name', text: def.plural }), rate]),
+        h('span', { class: 'inv-name', text: def.plural }),
         count,
         sell,
       ]);
+      row.style.setProperty('--c', def.color);
+      const toggle = () => this.toggleInv(id);
+      row.addEventListener('click', toggle);
+      row.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          toggle();
+        }
+      });
       row.hidden = true;
       root.append(row);
-      this.inv.set(id, { row, count, rate, sell });
+      this.inv.set(id, { row, count, sell });
     }
+    this.buildInvCard();
+    // Re-anchor while the list scrolls under it.
+    root.addEventListener('scroll', () => this.placeInvCard(), { passive: true });
+    $('panels').addEventListener('scroll', () => this.placeInvCard(), { passive: true });
+    window.addEventListener('resize', () => this.placeInvCard());
+  }
+
+  private buildInvCard(): void {
+    const icon = h('div', { class: 'ld-icon' });
+    const name = h('div', { class: 'ld-name' });
+    const meta = h('div', { class: 'ld-meta' });
+    const flavor = h('div', { class: 'ld-flavor' });
+    const each = h('div', { class: 'ld-effect' });
+    const total = h('div', { class: 'ld-effect inv-total' });
+    const sellInfo = h('div', { class: 'ld-effect' });
+    const sellAll = ([1, 10, Infinity] as const).map((n) => {
+      const b = h('button', { class: 'inv-btn', text: n === 1 ? 'Dissolve 1' : n === 10 ? '×10' : 'All' });
+      b.addEventListener('click', () => this.openInv && this.game.sell(this.openInv, n));
+      return b;
+    });
+    const sellBtns = h('div', { class: 'inv-detail-btns' }, sellAll);
+    const close = h('button', { class: 'inv-card-close', text: '✕', title: 'Close' });
+    close.addEventListener('click', () => this.closeInv());
+    // Closed with a class (visibility), never display:none: the card keeps its layer (see pitfalls).
+    const root = h('div', { class: 'inv-card closed' }, [
+      h('div', { class: 'ld-head' }, [icon, h('div', { class: 'inv-card-title' }, [name, meta]), close]),
+      flavor,
+      h('div', { class: 'ld-section', text: 'Output' }),
+      each,
+      total,
+      sellInfo,
+      sellBtns,
+    ]);
+    $('app').append(root);
+    this.invCard = { root, icon, name, meta, flavor, each, total, sellInfo, sellBtns, sellAll };
+
+    // A tap anywhere else (not on the card or a Forms row) closes it; so does Escape.
+    document.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (!this.openInv) return;
+        const t = e.target as Element;
+        if (!t.closest('.inv-card, .inv-row')) this.closeInv();
+      },
+      { capture: true },
+    );
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && this.openInv) this.closeInv();
+    });
+  }
+
+  /** One card at a time; tapping the open row again closes it. */
+  private toggleInv(id: ShapeId): void {
+    if (this.openInv === id) return this.closeInv();
+    if (this.openInv) this.inv.get(this.openInv)!.row.classList.remove('open');
+    this.openInv = id;
+    this.inv.get(id)!.row.classList.add('open');
+    const c = this.invCard;
+    const def = SHAPES[id];
+    c.root.style.setProperty('--c', def.color);
+    c.icon.replaceChildren(iconSvg(id, 30));
+    setText(c.name, def.name);
+    setText(c.flavor, def.description);
+    this.updateInvCard();
+    c.root.classList.remove('closed', 'pop');
+    void c.root.offsetWidth; // restart the pop animation
+    c.root.classList.add('pop');
+    this.placeInvCard();
+  }
+
+  private closeInv(): void {
+    if (!this.openInv) return;
+    this.inv.get(this.openInv)!.row.classList.remove('open');
+    this.openInv = null;
+    this.invCard.root.classList.add('closed');
+  }
+
+  private updateInvCard(): void {
+    const id = this.openInv;
+    if (!id) return;
+    const s = this.game.state;
+    const c = this.invCard;
+    const n = s.shapes[id];
+    const each = eco.shapeProduction(s, id);
+    const prod = SHAPES[id].production > 0;
+    setText(c.meta, `${fmtInt(n)} owned`);
+    setText(c.each, prod ? `+${fmt(each)} Energy/s each` : 'Produces no Energy itself');
+    setText(c.total, prod && n >= 1 ? `+${fmt(each * Math.floor(n))} Energy/s in total` : '');
+    const canSell = !!s.revealed.sell && SHAPES[id].sellValue > 0;
+    setText(c.sellInfo, canSell ? `Dissolves into ◇${fmt(eco.sellValue(s, id))} Insight each` : '');
+    c.sellBtns.hidden = !canSell;
+    c.sellAll[0].disabled = n < 1;
+    c.sellAll[1].disabled = n < 10;
+    c.sellAll[2].disabled = n < 1;
+  }
+
+  /**
+   * Float the card beside its row: to the right of the Forms panel when there's room
+   * (desktop, tablet), else above the row, else below; always kept on screen.
+   * Reads layout only on open, scroll and resize, never per frame.
+   */
+  private placeInvCard(): void {
+    const id = this.openInv;
+    if (!id) return;
+    const card = this.invCard.root;
+    const row = this.inv.get(id)!.row.getBoundingClientRect();
+    if (row.height === 0) return this.closeInv(); // its tab was switched away
+    const panel = $('inventory').getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const w = card.offsetWidth;
+    const hgt = card.offsetHeight;
+    const m = 10;
+    let x: number;
+    let y: number;
+    if (panel.right + m + w <= vw - m && panel.width < vw * 0.6) {
+      x = panel.right + m;
+      y = row.top + row.height / 2 - hgt / 2;
+    } else {
+      x = (vw - w) / 2;
+      y = row.top - hgt - m >= m ? row.top - hgt - m : row.bottom + m;
+    }
+    x = Math.max(m, Math.min(vw - w - m, x));
+    y = Math.max(m, Math.min(vh - hgt - m, y));
+    card.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
   }
 
   private buildConstructor(): void {
@@ -217,21 +379,93 @@ export class UI {
 
   private syncSlotRows(): void {
     const s = this.game.state;
+    if (!this.slotMenu) this.buildSlotMenu();
     while (this.slots.length < s.slots.length) {
       const i = this.slots.length;
+      const icon = h('span', { class: 'slot-icon' }, [h('span', { class: 'slot-empty' })]);
       const label = h('span', { class: 'slot-label' });
-      const bar = h('div', { class: 'slot-bar-fill' });
-      const repeat = h('button', { class: 'icon-btn slot-repeat', text: '⟲', title: 'Repeat this build automatically' });
-      const cancel = h('button', { class: 'icon-btn slot-cancel', text: '✕', title: 'Cancel (full refund)' });
-      repeat.addEventListener('click', () => this.game.toggleRepeat(i));
-      cancel.addEventListener('click', () => this.game.cancelBuild(i));
-      const row = h('div', { class: 'slot' }, [
-        h('div', { class: 'slot-head' }, [label, h('div', { class: 'slot-actions' }, [repeat, cancel])]),
-        h('div', { class: 'slot-bar' }, [bar]),
+      const time = h('span', { class: 'slot-time' });
+      const bar = h('span', { class: 'slot-bar-fill' });
+      const row = h('button', { class: 'slot' }, [
+        h('span', { class: 'slot-in' }, [icon, label, time]),
+        h('span', { class: 'slot-rep', text: '⟲' }),
+        h('span', { class: 'slot-bar' }, [bar]),
       ]);
+      row.addEventListener('click', () => this.toggleSlotMenu(i));
       this.slotWrap.append(row);
-      this.slots.push({ row, label, bar, repeat, cancel });
+      this.slots.push({ row, icon, label, time, bar, shape: null });
     }
+  }
+
+  private buildSlotMenu(): void {
+    const title = h('div', { class: 'slot-menu-title' });
+    const repeat = h('button', { class: 'slot-menu-btn', title: 'Start this build again each time it finishes' });
+    const cancel = h('button', { class: 'slot-menu-btn', text: '✕ Cancel', title: 'Full refund' });
+    repeat.addEventListener('click', () => {
+      this.game.toggleRepeat(this.menuSlot);
+      this.updateSlotMenu();
+    });
+    cancel.addEventListener('click', () => {
+      this.game.cancelBuild(this.menuSlot);
+      this.closeSlotMenu();
+    });
+    const root = h('div', { class: 'slot-menu closed' }, [title, h('div', { class: 'slot-menu-btns' }, [repeat, cancel])]);
+    $('app').append(root);
+    this.slotMenu = { root, title, repeat, cancel };
+    document.addEventListener(
+      'pointerdown',
+      (e) => {
+        if (this.menuSlot >= 0 && !(e.target as Element).closest('.slot-menu, .slot')) this.closeSlotMenu();
+      },
+      { capture: true },
+    );
+    window.addEventListener('keydown', (e) => e.key === 'Escape' && this.closeSlotMenu());
+    $('panels').addEventListener('scroll', () => this.closeSlotMenu(), { passive: true });
+    window.addEventListener('resize', () => this.closeSlotMenu());
+  }
+
+  /** Tap a chip: its menu (repeat / cancel). Nothing to do on an idle slot without repeat. */
+  private toggleSlotMenu(i: number): void {
+    const s = this.game.state;
+    if (this.menuSlot === i) return this.closeSlotMenu();
+    if (!s.slots[i].job && !(eco.canRepeat(s) && s.slots[i].repeat)) return this.closeSlotMenu();
+    this.menuSlot = i;
+    this.updateSlotMenu();
+    const m = this.slotMenu.root;
+    m.classList.remove('closed');
+    const chip = this.slots[i].row.getBoundingClientRect();
+    const w = m.offsetWidth;
+    const hgt = m.offsetHeight;
+    const x = Math.max(8, Math.min(window.innerWidth - w - 8, chip.left + chip.width / 2 - w / 2));
+    const below = chip.bottom + 6;
+    const y = below + hgt <= window.innerHeight - 8 ? below : chip.top - hgt - 6;
+    m.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px)`;
+    this.slots.forEach((r, k) => r.row.classList.toggle('menu', k === i));
+  }
+
+  private closeSlotMenu(): void {
+    if (this.menuSlot < 0) return;
+    this.menuSlot = -1;
+    this.slotMenu.root.classList.add('closed');
+    this.slots.forEach((r) => r.row.classList.remove('menu'));
+  }
+
+  private updateSlotMenu(): void {
+    const i = this.menuSlot;
+    if (i < 0) return;
+    const s = this.game.state;
+    const slot = s.slots[i];
+    if (!slot.job && !slot.repeat) return this.closeSlotMenu();
+    const m = this.slotMenu;
+    const job = slot.job;
+    setText(
+      m.title,
+      job ? `${SHAPES[job.shape].name} · ${fmtTime(Math.max(0, job.duration - job.elapsed))}` : `Waiting for ${SHAPES[slot.last!].name}`,
+    );
+    m.repeat.hidden = !eco.canRepeat(s);
+    setText(m.repeat, slot.repeat ? '⟲ Repeat: on' : '⟲ Repeat: off');
+    m.repeat.classList.toggle('on', slot.repeat);
+    m.cancel.hidden = !job;
   }
 
   private buildTabs(): void {
@@ -361,7 +595,10 @@ export class UI {
 
     // The Lattice covers the panels: updating them would only repaint what nobody sees
     // (noticeable on low-end iPads). They catch up within 0.1 s of closing it.
-    if (this.lattice.isOpen) return;
+    if (this.lattice.isOpen) {
+      this.closeInv(); // it would float above the Lattice
+      return;
+    }
 
     // Inventory
     reveal(this.invTitle, !!rv.dot);
@@ -369,12 +606,11 @@ export class UI {
       const r = this.inv.get(id)!;
       reveal(r.row, (!!rv[id] && sk.isKnown(s, id)) || s.shapes[id] >= 1);
       setText(r.count, fmtInt(s.shapes[id]));
-      const prod = eco.shapeProduction(s, id);
-      setText(r.rate, prod > 0 ? `+${fmt(prod)} E/s` : '');
       reveal(r.sell, !!rv.sell && SHAPES[id].sellValue > 0);
-      setText(r.sell, `◇${fmt(eco.sellValue(s, id))}`);
+      setText(r.sell, `◇${fmtShort(eco.sellValue(s, id))}`);
       r.sell.disabled = s.shapes[id] < 1;
     }
+    this.updateInvCard();
 
     // Constructor
     reveal($('constructor'), !!rv.line);
@@ -389,18 +625,21 @@ export class UI {
     s.slots.forEach((slot, i) => {
       const r = this.slots[i];
       const job = slot.job;
-      if (job) {
-        const left = Math.max(0, job.duration - job.elapsed);
-        setText(r.label, `${SHAPES[job.shape].name} · ${fmtTime(left)}`);
-        r.bar.style.background = SHAPES[job.shape].color;
-      } else {
-        setText(r.label, slot.repeat && slot.last ? `Waiting for ${SHAPES[slot.last].name}…` : 'Idle');
+      const waiting = !job && auto && slot.repeat && slot.last ? slot.last : null;
+      const shape = job?.shape ?? waiting;
+      if (shape !== r.shape) {
+        r.shape = shape;
+        r.icon.replaceChildren(shape ? iconSvg(shape, 16) : h('span', { class: 'slot-empty' }));
+        if (shape) r.bar.style.background = SHAPES[shape].color;
       }
+      setText(r.label, job ? SHAPES[job.shape].name : waiting ? 'Waiting' : 'Idle');
+      setText(r.time, job ? fmtTime(Math.max(0, job.duration - job.elapsed)) : '');
       r.row.classList.toggle('busy', !!job);
-      r.repeat.hidden = !auto;
-      r.repeat.classList.toggle('on', slot.repeat);
-      r.cancel.hidden = !job;
+      r.row.classList.toggle('waiting', !!waiting);
+      r.row.classList.toggle('repeat', auto && slot.repeat);
+      r.row.title = job ? `${SHAPES[job.shape].name}: tap for repeat / cancel` : waiting ? `Waiting to repeat ${SHAPES[waiting].name}` : 'Idle';
     });
+    this.updateSlotMenu();
 
     // Shape rows
     const hasFree = this.game.freeSlot() >= 0;

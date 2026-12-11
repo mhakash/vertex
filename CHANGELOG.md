@@ -3,6 +3,22 @@
 Newest first. Each entry records **what** changed and **why** (the owner's feedback),
 so future work doesn't undo deliberate decisions.
 
+## Unreleased — Pinned constructor
+- **The constructor stays put**: only the recipe list under it scrolls (desktop menu and the phone sheet; on phones the
+  Forms list scrolls on its own too). Slots are small chips: shape icon, time left and a thin bar (plus the name where
+  there's room); on a phone all 6 fit one 38px row, stacking icon over time. Tap a chip for ⟲ Repeat / ✕ Cancel.
+  *Why: the owner wanted running builds always in reach, and the slot cards took too much space on mobile.*
+
+## Unreleased — Aligned Forms list with pop-up cards
+- **Forms rows share one set of columns** (CSS subgrid), so counts and ◇ sell buttons line up; names stay on one line where
+  there's room. Sell buttons use `fmtShort` (37.5K, not 37.50K). Desktop Forms panel 240 → 270px.
+  *Why: the owner found the zig-zagging numbers odd, and the rate text under each name not important.*
+- **Tap a row for its pop-up card** (Lattice look), floating beside the Forms panel on wide screens and above the row on
+  phones: description, Energy/s each and in total, Insight value, Dissolve 1 / ×10 / All (touch has no Shift/Alt). Closes
+  on an outside tap, Escape, ✕ or the Lattice opening. The E/s line under each name is gone.
+- Solid, 4D and multi-piece outlines draw edge by edge in step with the build timer (a dash restarts on every edge, so they
+  looked finished early).
+
 ## Unreleased — The center point splits per constructor
 - **With 2+ builds running, the center point splits** into one smaller point per constructor, each with its own progress
   ring and drawing outline; they glide apart and merge back into one as builds finish. Consumed shapes fly into the point

@@ -17,6 +17,15 @@ export function fmt(n: number): string {
   return v.toFixed(v < 100 ? 2 : 1) + SUFFIXES[tier];
 }
 
+/** At most 3 significant digits (37.5K, 75K, 1.4M): for tight labels like sell buttons. */
+export function fmtShort(n: number): string {
+  const full = fmt(n);
+  const m = /^(-?\d+)\.(\d+)(\D+)$/.exec(full);
+  if (!m) return full;
+  const keep = Math.max(0, 3 - m[1].replace('-', '').length);
+  return strip(Number(`${m[1]}.${m[2]}`).toFixed(keep)) + m[3];
+}
+
 /** Whole numbers (shape counts). */
 export function fmtInt(n: number): string {
   const f = Math.floor(n);
@@ -34,5 +43,5 @@ export function fmtTime(sec: number): string {
 }
 
 function strip(s: string): string {
-  return s.endsWith('.0') ? s.slice(0, -2) : s;
+  return s.replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1');
 }
