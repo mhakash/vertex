@@ -24,6 +24,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; }
 /* Android Chrome paints a grey/blue box over the tapped element's bounding box (the whole
    stage SVG when touching the center point). The game shows its own tap feedback. */
 html { -webkit-tap-highlight-color: transparent; }
+/* No double-tap zoom: tapping a button or shape quickly must not zoom the page. Panning and
+   scrolling still work; rules that set touch-action: none (drag handles, Lattice) win. */
+* { touch-action: manipulation; }
 button { font: inherit; color: inherit; cursor: pointer; }
 [hidden] { display: none !important; }
 

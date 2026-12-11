@@ -52,6 +52,12 @@ for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown'])
   window.addEventListener(type, () => synth.unlock(), { capture: true, passive: true });
 }
 
+// iOS Safari ignores user-scalable=no in the viewport meta, so pinch-zoom is blocked here
+// (double-tap zoom is handled by touch-action: manipulation in style.css).
+for (const type of ['gesturestart', 'gesturechange']) {
+  document.addEventListener(type, (e) => e.preventDefault(), { passive: false });
+}
+
 // ── Save ──
 const save = () => {
   if (!(window as unknown as { __vertexNoSave?: boolean }).__vertexNoSave) saveState(game.state);
