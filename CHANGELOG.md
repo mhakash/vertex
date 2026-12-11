@@ -3,6 +3,13 @@
 Newest first. Each entry records **what** changed and **why** (the owner's feedback),
 so future work doesn't undo deliberate decisions.
 
+## Unreleased — Phone fixes: top bar, Android tap box and sound
+- **Phone top bar in two rows**: VERTEX + sound/power buttons on top, Energy/Insight (labels aligned) + Lattice below.
+  *Why: flex-wrap left the buttons alone on a third line, which looked odd.*
+- **No tap highlight**: Android Chrome drew a box over the stage SVG when the center point was touched.
+- **Sound on Android**: audio also unlocks on pointerup/touchend/click/keydown; Chrome on Android doesn't treat a touch
+  pointerdown as a user gesture, so the AudioContext never started there.
+
 ## Unreleased — Blended layout on desktop
 - **The stage-under-panels layout now applies to desktop too** (every width ≥901px; panels 240/330px, slimmer 220/300px at
   ≤1280px). *Why: the owner wanted the tablet blending on desktop as well.*

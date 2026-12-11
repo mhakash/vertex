@@ -14,6 +14,7 @@
 - z-index: Lattice 50, toasts 80, dev panel 100.
 
 ## UI and text
+- Android Chrome paints a tap-highlight box over the tapped element (the whole stage SVG): keep `-webkit-tap-highlight-color: transparent` on `html`.
 - iOS renders ✳ ⚡ etc. as colour emoji unless followed by U+FE0E: use `glyph()` (`ui/dom.ts`) or an SVG icon.
 - Changing numbers in buttons need a fixed width, not just `tabular-nums` (string length changes).
 - Toasts capped at 4; bulk actions (dev tools, reveal all) can spam them.
@@ -21,6 +22,7 @@
 - Rounding can produce "1000.0B": `fmt()` rolls over to the next suffix.
 
 ## Audio
+- Chrome on Android doesn't count a touch `pointerdown` as a user gesture: unlock audio on `pointerup`/`touchend`/`click` too, or it stays silent.
 - Low constant sine drones (55–165 Hz) sound like fan noise. >~1.2 kHz, triangle/square waves and fast attacks feel harsh. Cap ambient ranges (one version climbed to ~20 kHz with discoveries).
 - Repeated build sounds pile up with many slots: automated starts are silent (`auto` flag), sounds throttled (`throttle()`).
 

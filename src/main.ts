@@ -43,8 +43,12 @@ game.events.on('tempo', () => synth.buildStart(3));
 game.events.on('reveal', (e) => e.message && synth.reveal());
 game.events.on('fail', () => synth.error());
 
-// Audio can only start after a user gesture.
-window.addEventListener('pointerdown', () => synth.unlock(), { capture: true });
+// Audio can only start after a user gesture. pointerdown alone is enough on desktop and iOS,
+// but Chrome on Android doesn't count a *touch* pointerdown as a gesture (only the end of the
+// tap), so the context stayed suspended there. unlock() is cheap once running.
+for (const type of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) {
+  window.addEventListener(type, () => synth.unlock(), { capture: true, passive: true });
+}
 
 // ── Save ──
 const save = () => {
