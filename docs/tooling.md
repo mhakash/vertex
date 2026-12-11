@@ -9,10 +9,12 @@ npm run sim        # balance bot plays to the Hypersphere (~20 s): timeline, que
 npm run sim -- --hours 6 --verbose
 npm run smoke      # headless Chrome smoke test → pass/fail + .smoke/*.png
 npm run perf       # CPU per scenario (early / late stage / Lattice); --power-saver, --secs N, --headed
+npm run demo       # scripted ~45 s tour with sound → .demo/vertex-demo.mp4 (needs ffmpeg)
 ```
 - `smoke` needs Google Chrome (`playwright-core`, `channel: 'chrome'`); it starts its own Vite on a free port with a fresh profile.
 - Vite 8 refuses a second dev server for the project ("command lock"): if the owner runs `npm run dev`, use `http://localhost:5173`.
 - TypeScript v7 (native); `tsx` runs the scripts.
+- `demo` captures frames via Chrome's screencast and taps the game's Web Audio output (init script mirrors connections to the speakers into a MediaRecorder); the tour itself is in `scripts/demo.ts`.
 - `npm run perf` uses desktop Chrome and won't show iPad Safari costs (see pitfalls).
 
 ## Balance workflow

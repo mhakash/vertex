@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit",
     "sim": "tsx scripts/sim.ts",
     "smoke": "tsx scripts/smoke.ts",
-    "perf": "tsx scripts/perf.ts"
+    "perf": "tsx scripts/perf.ts",
+    "demo": "tsx scripts/demo.ts",
+    "demo:features": "tsx scripts/demo-features.ts"
   },
   "devDependencies": {
     "playwright-core": "^1.65.2",
