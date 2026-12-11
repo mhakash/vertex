@@ -79,7 +79,7 @@ export class QuestBoard {
   private solvedList = h('div', { class: 'quest-solved-list' });
   private solvedCount = -1;
   private cards = new Map<string, Card>();
-  /** Quests already announced as ready (once per session is enough). */
+  /** Quests already checked as ready this session (the log dedupes across sessions). */
   private announced = new Set<string>();
   /** Fixed layer for sparks and flying rewards (above the panels, below toasts). */
   private fx = h('div', { class: 'quest-fx' });
@@ -89,7 +89,6 @@ export class QuestBoard {
     private game: Game,
     pane: HTMLElement,
     focusNode: (id: string) => void,
-    private toast: (msg: string) => void,
   ) {
     this.hint = h('button', { class: 'row row-mystery quest-hint', title: 'Open the Lattice at the Book of Problems' }, [
       h('span', { class: 'row-icon' }, [h('span', { class: 'row-glyph row-glyph-mystery', text: '§' })]),
@@ -119,7 +118,8 @@ export class QuestBoard {
     for (const id of ids) {
       if (!this.announced.has(id) && qs.isComplete(s, id)) {
         this.announced.add(id);
-        this.toast(`Quest ready: ${QUEST_MAP[id].name}`);
+        // Keyed: logged (and toasted) once per save, not again on every reload.
+        this.game.log({ kind: 'quest', text: `Quest ready: ${QUEST_MAP[id].name}`, key: `ready:${id}` });
       }
     }
     if (!visible) return;

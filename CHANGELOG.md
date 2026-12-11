@@ -3,6 +3,14 @@
 Newest first. Each entry records **what** changed and **why** (the owner's feedback),
 so future work doesn't undo deliberate decisions.
 
+## Unreleased — Event log
+- **A Log tab** (beside Build / Quests; a sheet tab on phones) keeps every announcement: reveals, discoveries, proofs,
+  new / ready / solved quests, newest first, with the play time each happened. Lines added since the tab was last opened
+  are marked. It appears with the first announcement and is saved (last 400 lines). *Why: toasts vanish after a few
+  seconds, and the owner wanted a place to check what happened so nothing is missed.*
+- All announcements now go through `game.log()` (`core/log.ts`), which the UI toasts, so the two can't drift apart.
+  "Quest ready" is logged once per save, so it no longer re-toasts on every reload.
+
 ## Unreleased — Repeat for quick builds
 - **An idle slot's chip opens its menu too** (once Automaton is proven), titled "Last: Line", so ⟲ Repeat can be switched
   on after the build has ended. *Why: a Line (3 s) finished before the owner could tap its chip, so repeat was out of reach

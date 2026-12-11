@@ -678,3 +678,21 @@ h3 { margin: 12px 0 6px; font-size: 11px; font-weight: 500; color: var(--muted);
 
 /* ── Power saver: stop endless decorative animations ── */
 body.power-saver *, body.power-saver *::before, body.power-saver *::after { animation-iteration-count: 1 !important; }
+
+/* ── Event log (Log tab) ── */
+.log-list { display: flex; flex-direction: column; }
+.log-row {
+  display: grid; grid-template-columns: 18px 1fr auto; align-items: baseline; gap: 8px;
+  padding: 6px 4px; font-size: 12px; border-bottom: 1px solid var(--line);
+}
+.log-row:last-child { border-bottom: none; }
+.log-icon { display: flex; justify-content: center; align-self: center; }
+.log-glyph { font-size: 12px; color: var(--muted); }
+.log-discover .log-glyph, .log-proof .log-glyph { color: var(--insight); }
+.log-quest .log-glyph { color: #ffd58a; }
+.log-reveal .log-glyph { color: var(--accent); }
+.log-text { color: var(--muted); min-width: 0; }
+.log-time { font-size: 10px; color: var(--muted); opacity: 0.7; font-variant-numeric: tabular-nums; white-space: nowrap; }
+/* Lines added since the tab was last opened. */
+.log-row.new .log-text { color: var(--text); }
+.log-row.new { box-shadow: inset 2px 0 0 var(--accent); }

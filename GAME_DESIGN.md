@@ -224,10 +224,12 @@ A bot that plays efficiently and actively. A human is probably ~1.5–2× slower
   more Triangles until the Square is sensed. The reveal thresholds are what push it. The sim bot "explores" toward the next reveal.
 
 ## 11. Presentation
-- **Layout:** top bar (resources, Lattice button, sound toggles, DEV) · the stage fills the screen; the inventory (left) and Constructor + build menu (right) float over its edges and fade into it. Phones: the menus are a sheet under the stage with Build / Forms / Quests tabs; wider screens have Build / Quests tabs in the menu.
+- **Layout:** top bar (resources, Lattice button, sound toggles, DEV) · the stage fills the screen; the inventory (left) and Constructor + build menu (right) float over its edges and fade into it. Phones: the menus are a sheet under the stage with Build / Forms / Quests / Log tabs; wider screens have Build / Quests / Log tabs in the menu.
 - **Stage:** fixed SVG viewBox. Shapes orbit in loose, slightly elliptical bands (higher tiers further in). The center holds the spark point, slot progress arcs and an outline of the shape being built, which draws itself. The 3D solids and the Sphere are real rotating wireframes. Above the display cap, instances are recycled (fade out/in), so arrivals are always animated. Tapping a shape gives a ripple, a note and Energy.
 - **Audio:** procedural Web Audio in a pentatonic scale, sine-only, ~150–900 Hz, soft attacks, echo, master lowpass. Generative ambience (sparse soft notes) has its own toggle (∿); ♪ mutes everything.
 - **Toasts:** reveal messages, new Lattice nodes, new / ready / solved quests, max 4 on screen.
+- **Log tab:** every toast above (not the brief warnings), newest first, with the play time; appears with the first one. Lines
+  since the tab was last opened are marked. Saved, last 400 kept.
 
 ## 12. Tech
 Vite + TypeScript, vanilla DOM + SVG, no framework. Fixed 20 Hz logic tick + rAF rendering.

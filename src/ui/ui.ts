@@ -1,5 +1,5 @@
 import { BUILDABLE, GROUP_NAMES, SHAPES, SHAPE_IDS, type ShapeGroup, type ShapeId } from '../data/shapes';
-import { DISCOVERED_BY, SKILL_MAP, discoveryOf } from '../data/skills';
+import { DISCOVERED_BY, SKILL_MAP } from '../data/skills';
 import * as sk from '../core/skills';
 import { Lattice } from './lattice';
 import * as eco from '../core/economy';
@@ -9,9 +9,9 @@ import type { Synth } from '../audio/synth';
 import { iconSvg, svg } from '../render/geometry';
 import { glyph, h, reveal, setText } from './dom';
 import { QuestBoard } from './quests';
-import { QUEST_MAP } from '../data/quests';
+import { EventLog } from './log';
 
-type Tab = 'build' | 'quests';
+type Tab = 'build' | 'quests' | 'log';
 
 interface InvRow {
   row: HTMLElement;
@@ -132,6 +132,7 @@ export class UI {
   private sheetBtns: HTMLButtonElement[] = [];
   private tab: Tab = 'build';
   private quests!: QuestBoard;
+  private eventLog!: EventLog;
 
   constructor(
     private game: Game,
@@ -143,17 +144,9 @@ export class UI {
     this.buildConstructor();
     this.buildTabs();
     this.buildSheetTabs();
-    game.events.on('reveal', (e) => e.message && this.toast(e.message));
+    // Announcements go through the event log (core/log.ts), so the Log tab keeps every toast.
+    game.events.on('log', (e) => this.toast(e.text));
     game.events.on('fail', (e) => this.toast(e.reason, 'warn'));
-    game.events.on('skill', (e) => {
-      const n = SKILL_MAP[e.id];
-      // Only announce new nodes; further ranks are shown by the node's burst animation.
-      const shape = discoveryOf(n);
-      if (shape) this.toast(`Discovered: ${SHAPES[shape].name}`);
-      else if (e.rank === 1) this.toast(`Proven: ${n.name}`);
-    });
-    game.events.on('questNew', (e) => this.toast(`New quest: ${QUEST_MAP[e.id].name}`));
-    game.events.on('questDone', (e) => this.toast(`Solved: ${QUEST_MAP[e.id].name}`));
 
     const mute = $('btn-mute');
     const syncMute = () => mute.classList.toggle('off', game.state.settings.muted);
@@ -502,8 +495,12 @@ export class UI {
     };
     const buildPane = mk('build', 'Build');
     const questPane = mk('quests', 'Quests');
-    this.quests = new QuestBoard(this.game, questPane, (id) => this.lattice.focus(id), (m) => this.toast(m));
-    nav.hidden = true; // shown once quests are sensed
+    const logPane = mk('log', 'Log');
+    this.quests = new QuestBoard(this.game, questPane, (id) => this.lattice.focus(id));
+    this.eventLog = new EventLog(this.game, logPane);
+    this.tabBtns.quests.hidden = true; // shown once quests are sensed
+    this.tabBtns.log.hidden = true; // shown once something has been logged
+    nav.hidden = true; // shown once there's a second tab
 
     // Generators (top: always relevant)
     this.genHead = h('h3', { class: 'pane-head', text: 'Generators' });
@@ -588,16 +585,18 @@ export class UI {
     mk('Build', false, 'build');
     mk('Forms', true, null);
     mk('Quests', false, 'quests').hidden = true;
+    mk('Log', false, 'log').hidden = true;
     this.syncSheetTabs();
   }
 
   private syncSheetTabs(): void {
-    const [build, forms, quests] = this.sheetBtns;
-    if (!quests) return;
+    const [build, forms, quests, log] = this.sheetBtns;
+    if (!log) return;
     const showForms = $('panels').classList.contains('show-forms');
     build.classList.toggle('active', !showForms && this.tab === 'build');
     forms.classList.toggle('active', showForms);
     quests.classList.toggle('active', !showForms && this.tab === 'quests');
+    log.classList.toggle('active', !showForms && this.tab === 'log');
   }
 
   private setTab(tab: Tab): void {
@@ -700,13 +699,19 @@ export class UI {
     }
 
     // Quests: the tab appears when they're sensed; a dot marks a quest ready to claim.
-    reveal($('tabs'), !!rv.quests);
+    const hasLog = this.eventLog.count > 0;
+    reveal($('tabs'), !!rv.quests || hasLog);
+    reveal(this.tabBtns.quests, !!rv.quests);
+    reveal(this.tabBtns.log, hasLog);
+    reveal(this.sheetBtns[3], hasLog);
     const ready = this.quests.readyCount() > 0;
     this.tabBtns.quests.classList.toggle('badge', ready && this.tab !== 'quests');
     const questSheet = this.sheetBtns[2];
     reveal(questSheet, !!rv.quests);
     questSheet.classList.toggle('badge', ready && !questSheet.classList.contains('active'));
-    this.quests.update(this.tab === 'quests' && !$('panels').classList.contains('show-forms'));
+    const showForms = $('panels').classList.contains('show-forms');
+    this.quests.update(this.tab === 'quests' && !showForms);
+    this.eventLog.update(this.tab === 'log' && !showForms);
 
     // Pulse
     reveal(this.genHead, !!rv.pulse);

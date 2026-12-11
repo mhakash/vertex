@@ -6,7 +6,8 @@ import { QUESTS, QUEST_BOARD, QUEST_MAP } from '../data/quests';
 import * as qs from './quests';
 import * as eco from './economy';
 import { Emitter, type GameEvents } from './events';
-import type { BuildJob, GameState, ResearchJob, ShapeCounts } from './state';
+import { LOG_CAP, attachLog } from './log';
+import type { BuildJob, GameState, LogEntry, ResearchJob, ShapeCounts } from './state';
 
 export interface DevFlags {
   speed: number;
@@ -25,6 +26,17 @@ export class Game {
 
   constructor(public state: GameState) {
     this.normalizeSlots();
+    attachLog(this);
+  }
+
+  /** Add a line to the event log (keyed lines only once per save) and announce it. */
+  log(e: Omit<LogEntry, 't'>): void {
+    const s = this.state;
+    if (e.key && s.log.some((x) => x.key === e.key)) return;
+    const entry: LogEntry = { t: s.stats.playTime, ...e };
+    s.log.push(entry);
+    if (s.log.length > LOG_CAP) s.log.splice(0, s.log.length - LOG_CAP);
+    this.events.emit('log', entry);
   }
 
   // ───────────────────────── actions ─────────────────────────

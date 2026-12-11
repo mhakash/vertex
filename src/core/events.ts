@@ -1,5 +1,5 @@
 import type { ShapeId } from '../data/shapes';
-import type { ShapeCounts } from './state';
+import type { LogEntry, ShapeCounts } from './state';
 
 export type GameEvents = {
   spark: { amount: number };
@@ -20,6 +20,8 @@ export type GameEvents = {
   /** A quest was claimed (goods paid, reward given). */
   questDone: { id: string };
   fail: { reason: string };
+  /** A line was added to the event log (the UI toasts it). */
+  log: LogEntry;
 };
 
 type Handler<T> = (payload: T) => void;

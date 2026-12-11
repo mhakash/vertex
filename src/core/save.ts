@@ -48,6 +48,7 @@ function merge(data: Partial<GameState>): GameState {
     ...data,
     shapes: { ...base.shapes, ...data.shapes },
     revealed: { ...base.revealed, ...data.revealed },
+    log: Array.isArray(data.log) ? data.log : [],
     quests: { active: { ...data.quests?.active }, done: { ...data.quests?.done } },
     stats: {
       ...base.stats,

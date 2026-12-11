@@ -25,6 +25,20 @@ export interface SlotState {
   last: ShapeId | null;
 }
 
+export type LogKind = 'reveal' | 'discover' | 'proof' | 'quest';
+
+/** One line of the event log (what toasts announced, kept so nothing is missed). */
+export interface LogEntry {
+  /** Play time (s) when it happened. */
+  t: number;
+  kind: LogKind;
+  text: string;
+  /** Shape it's about (drawn as its icon), if any. */
+  shape?: ShapeId;
+  /** Dedupe key: an entry with a key is logged only once per save. */
+  key?: string;
+}
+
 export interface GameState {
   version: 1;
   energy: number;
@@ -46,6 +60,8 @@ export interface GameState {
     /** Solved: quest id → play time (s) when solved. */
     done: Record<string, number>;
   };
+  /** Event log, oldest first, capped (see LOG_CAP in core/log.ts). */
+  log: LogEntry[];
   stats: {
     playTime: number;
     clicks: number;
@@ -84,6 +100,7 @@ export function createInitialState(): GameState {
     slots: [], // filled to the slot count by Game
     revealed: {},
     quests: { active: {}, done: {} },
+    log: [],
     stats: {
       playTime: 0,
       clicks: 0,

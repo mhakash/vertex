@@ -141,6 +141,14 @@ try {
   s = await state(page);
   check('claiming delivers shapes and pays the reward', s.quests.done.first_lines !== undefined && s.shapes.line === 2 && s.energy > e0,
     `lines=${s.shapes.line} energy ${Math.round(e0)}→${Math.round(s.energy)}`);
+  // 3d. Log: every announcement (reveals, discoveries, quests) is kept, newest first
+  await page.locator('#tabs .tab', { hasText: 'Log' }).click();
+  await page.waitForTimeout(300);
+  const logText = await page.locator('.log-list').innerText();
+  check('log keeps announcements', logText.includes('Discovered: Triangle') && logText.includes('Solved: Two Points Make a Line')
+    && logText.includes('The Lattice opens'), `rows=${await page.locator('.log-row').count()}`);
+  check('log is newest first', logText.indexOf('Solved:') < logText.indexOf('Discovered:'));
+  await shot('03e-log');
   await page.locator('#tabs .tab', { hasText: 'Build' }).click();
 
   // 4. Late game: every shape on stage, full lattice

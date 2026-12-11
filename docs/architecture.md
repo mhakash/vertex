@@ -21,6 +21,7 @@ src/
     economy.ts       pure formulas: costs, production, build time, slots, spark/tap/pulse/sell, insight
     skills.ts        Lattice logic: cached modifiers (incl. solved quests' boons), costs, fog of war, effect text
     quests.ts        quest logic: eligibility, progress, goal/reward text (Game owns fillBoard/claimQuest)
+    log.ts           event log: turns reveal/skill/quest events into log lines via game.log() (capped, saved)
     events.ts        typed emitter · save.ts localStorage save/export/import · format.ts fmt/fmtInt/fmtTime
   render/
     geometry.ts      SVG helpers, polygons, 3D/4D wireframes + projection, drawShape(), iconSvg()
@@ -30,6 +31,7 @@ src/
     ui.ts            top bar, inventory, slots, build menu, toasts
     lattice.ts       skill tree overlay (see lattice.md)
     quests.ts        Quests tab: sealed hint, quest cards, solved list
+    log.ts           Log tab: every logged event, newest first, unread lines marked
   audio/synth.ts     procedural Web Audio: pentatonic voices, echo, lowpass, ambience
   dev/devtools.ts    dev panel + window.vertex
 scripts/             sim.ts (balance bot) · smoke.ts (browser test) · perf.ts (CPU per scenario)
@@ -38,7 +40,7 @@ scripts/             sim.ts (balance bot) · smoke.ts (browser test) · perf.ts 
 ## Data flow
 - `GameState` is the single source of truth (plain JSON, saved as-is). Render/UI read it each frame or tick and keep no copy.
 - All mutations go through `Game` methods (`game.spark()`, `startBuild(id)`, `buySkill(id)`…).
-- `Game` emits events (`buildStart`, `buildComplete`, `sell`, `skill`, `reveal`, `fail`…); sound, toasts and stage effects subscribe. `simulate()` sets `game.events.muted`, so time skips are silent.
+- `Game` emits events (`buildStart`, `buildComplete`, `sell`, `skill`, `reveal`, `fail`…); sound, toasts and stage effects subscribe. Announcements go through `game.log()` (`core/log.ts`): it appends to `state.log` and emits `log`, which the UI toasts — so every toast is also kept for the Log tab (`fail` warnings are toast-only). Keyed lines (e.g. "Quest ready") log once per save. `simulate()` sets `game.events.muted`, so time skips are silent.
 
 ## Main loop (`main.ts`)
 - rAF loop; logic in fixed steps `TICK = 0.05s` via an accumulator (× `dev.speed`). Real dt capped at 0.25s: no catch-up after a hidden tab.
