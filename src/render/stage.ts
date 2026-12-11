@@ -55,6 +55,11 @@ interface BuildNode {
   core: SVGCircleElement;
   outlineG: SVGGElement;
   outline: SVGElement | null;
+  /** Outlines made of many pieces (solids, fractals): segments x1 y1 x2 y2…, drawn by length. */
+  segs: number[] | null;
+  segLen: number;
+  /** Progress the multi-piece outline was last drawn at. */
+  drawnP: number;
   shape: ShapeId | null;
   x: number;
   y: number;
@@ -519,7 +524,8 @@ export class Stage {
       nd.arc.setAttribute('stroke-dashoffset', (100 * (1 - nd.p)).toFixed(2));
       nd.outlineG.setAttribute('opacity', nd.live.toFixed(3));
       nd.outlineG.setAttribute('transform', `rotate(${(t * 20 + i * 47).toFixed(1)})`);
-      nd.outline?.setAttribute('stroke-dashoffset', (100 * (1 - nd.p)).toFixed(2));
+      if (nd.segs) this.drawSegments(nd);
+      else nd.outline?.setAttribute('stroke-dashoffset', (100 * (1 - nd.p)).toFixed(2));
     });
   }
 
@@ -539,7 +545,7 @@ export class Stage {
     );
     const core = svg('circle', { r: 9, fill: '#e8f4ff', opacity: 0 }, front);
     const outlineG = svg('g', { opacity: 0 }, front);
-    return { back, front, halo, ring, arc, core, outlineG, outline: null, shape: null, x: 0, y: 0, s: 1, sw: 1, live: 0, dot: 0, p: 0, idle: HOLD, visible: false };
+    return { back, front, halo, ring, arc, core, outlineG, outline: null, segs: null, segLen: 0, drawnP: -1, shape: null, x: 0, y: 0, s: 1, sw: 1, live: 0, dot: 0, p: 0, idle: HOLD, visible: false };
   }
 
   private setNodeShape(nd: BuildNode, shape: ShapeId): void {
@@ -549,10 +555,39 @@ export class Stage {
     el.setAttribute('fill', 'none');
     el.setAttribute('stroke', SHAPES[shape].color);
     el.setAttribute('stroke-width', (1.5 / nd.s).toFixed(2));
-    el.setAttribute('pathLength', '100');
-    el.setAttribute('stroke-dasharray', '100');
     nd.outline = el;
+    nd.drawnP = -1;
+    // A dash pattern restarts on every subpath, so a solid's outline (one subpath per edge)
+    // drew all its short edges at once and looked finished early. Those are redrawn by
+    // length instead; single-piece outlines keep the cheap dash.
+    const d = el.tagName === 'path' ? (el.getAttribute('d') ?? '') : '';
+    const segs = (d.match(/M/g)?.length ?? 0) > 1 ? pathSegments(d) : null;
+    nd.segs = segs;
+    nd.segLen = 0;
+    if (segs) {
+      for (let k = 0; k < segs.length; k += 4) nd.segLen += Math.hypot(segs[k + 2] - segs[k], segs[k + 3] - segs[k + 1]);
+    } else {
+      el.setAttribute('pathLength', '100');
+      el.setAttribute('stroke-dasharray', '100');
+    }
     nd.arc.setAttribute('stroke', SHAPES[shape].color);
+  }
+
+  /** Draw a multi-piece outline up to its build progress (only when that moved visibly). */
+  private drawSegments(nd: BuildNode): void {
+    const segs = nd.segs!;
+    if (Math.abs(nd.p - nd.drawnP) < 0.004 && !(nd.p >= 1 && nd.drawnP < 1)) return;
+    nd.drawnP = nd.p;
+    let left = nd.p * nd.segLen;
+    let d = '';
+    for (let k = 0; k < segs.length && left > 0; k += 4) {
+      const [x1, y1, x2, y2] = [segs[k], segs[k + 1], segs[k + 2], segs[k + 3]];
+      const len = Math.hypot(x2 - x1, y2 - y1);
+      const f = len > left ? left / len : 1;
+      d += `M${x1.toFixed(1)} ${y1.toFixed(1)}L${(x1 + (x2 - x1) * f).toFixed(1)} ${(y1 + (y2 - y1) * f).toFixed(1)}`;
+      left -= len;
+    }
+    nd.outline!.setAttribute('d', d);
   }
 
   /** The visible point closest to a touch, in stage coordinates (only read on tap). */
@@ -632,4 +667,43 @@ export class Stage {
       return true;
     });
   }
+}
+
+/** Straight segments (x1 y1 x2 y2…) of a path that uses only M, L and Z (all our outlines). */
+function pathSegments(d: string): number[] {
+  const tok = d.match(/[MLZ]|-?\d*\.?\d+(?:e[-+]?\d+)?/gi) ?? [];
+  const out: number[] = [];
+  let cmd = 'M';
+  let cx = 0;
+  let cy = 0;
+  let sx = 0;
+  let sy = 0;
+  for (let i = 0; i < tok.length; ) {
+    const t = tok[i];
+    if (t === 'Z' || t === 'z') {
+      if (cx !== sx || cy !== sy) out.push(cx, cy, sx, sy);
+      cx = sx;
+      cy = sy;
+      i++;
+      continue;
+    }
+    if (t === 'M' || t === 'L') {
+      cmd = t;
+      i++;
+      continue;
+    }
+    const x = parseFloat(tok[i]);
+    const y = parseFloat(tok[i + 1]);
+    i += 2;
+    if (cmd === 'M') {
+      cx = sx = x;
+      cy = sy = y;
+      cmd = 'L'; // extra pairs after M are line-tos
+    } else {
+      out.push(cx, cy, x, y);
+      cx = x;
+      cy = y;
+    }
+  }
+  return out;
 }
